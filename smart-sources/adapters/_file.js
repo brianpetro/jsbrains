@@ -88,6 +88,7 @@ export class FileSourceContentAdapter extends SourceContentAdapter {
    */
   async read() {
     const content = await this.fs.read(this.file_path);
+    if (content?.error) throw new Error(content.error);
     this.data.last_read = {
       hash: this.create_hash(content || ""),
       at: Date.now(),
