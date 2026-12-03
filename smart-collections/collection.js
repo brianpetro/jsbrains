@@ -1,6 +1,7 @@
 // @ts-check
 
 import { deep_merge } from 'smart-utils/deep_merge.js';
+import { compare_versions } from 'smart-utils/compare_versions.js';
 import { create_actions_proxy } from './utils/create_actions_proxy.js';
 
 /** @typedef {import('./item.js').CollectionItem} CollectionItem */
@@ -359,10 +360,10 @@ export class Collection {
       this.env.config?.items?.[this.item_name],
       this.opts.item_type, // Is this necessary? (2026-04-11 needs review - ideally should be able to rely on env.config for this)
     ].filter(Boolean).sort((a,b) => {
-      // highest version first
-      const a_version = a?.class?.version || a.version || 0;
-      const b_version = b?.class?.version || b.version || 0;
-      return b_version - a_version;
+      // Highest version first; explicit record metadata matches environment selection.
+      const a_version = a.version !== undefined ? a.version : a?.class?.version;
+      const b_version = b.version !== undefined ? b.version : b?.class?.version;
+      return compare_versions(b_version, a_version);
     });
     if(available.length === 0) {
       throw new Error(`No item_type found for collection '${this.collection_key}' with item_name '${this.item_name}' or class_name '${this.item_class_name}'`);

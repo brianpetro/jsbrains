@@ -1,11 +1,18 @@
 import { CollectionItem } from 'smart-collections/item.js';
 
+/** Preserve stable strings and legacy numbers; invalid/missing versions retain the unversioned 0 identity. */
+export function get_component_version(value) {
+  return Number.isFinite(value) || typeof value === 'string' && /^\d+(?:\.\d+)*$/.test(value)
+    ? value : 0;
+}
+
 /**
  * @class SmartComponent
  * @extends CollectionItem
  * @description Thin wrapper around component metadata that delegates rendering to an adapter.
  */
 export class SmartComponent extends CollectionItem {
+  static version = '0.2.0';
   static key = 'smart_component';
   static collection_key = 'smart_components';
   collection_key = 'smart_components';
@@ -14,7 +21,7 @@ export class SmartComponent extends CollectionItem {
     if (this.data?.key) return this.data.key;
     const scope_key = this.scope_key;
     const component_key = this.component_key;
-    const version = Number.isFinite(this.data?.version) ? this.data.version : 0;
+    const version = get_component_version(this.data?.version);
     const hash = this.data?.hash || 'nohash';
     const key_pcs = [];
     if (!component_key.includes(scope_key) && scope_key !== 'global') key_pcs.push(scope_key);

@@ -23,6 +23,7 @@ function flatten_components_config(config, path = [], acc = []) {
  * @extends Collection
  */
 export class SmartComponents extends Collection {
+  static version = '1.1.0';
   static key = 'smart_components';
   static collection_key = 'smart_components';
   collection_key = 'smart_components';
@@ -61,7 +62,15 @@ export class SmartComponents extends Collection {
   async register_component(component_properties, component_module) {
     for (const AdapterClass of this.component_adapters) {
       const item = await AdapterClass.register_component(this, component_properties, component_module);
-      if (item) return item;
+      if (item) {
+        // The resolved config owns this component; retain old metadata without rendering stale registrations.
+        for (const previous of this.filter((entry) => entry !== item
+          && entry.scope_key === item.scope_key && entry.component_key === item.component_key)) {
+          delete previous._component_adapter;
+          delete previous._component_module;
+        }
+        return item;
+      }
     }
     return null;
   }
@@ -69,13 +78,14 @@ export class SmartComponents extends Collection {
   async render_component(component_key, scope, opts = {}) {
     const components = this
       .filter((item) => {
+        if (!item.component_adapter || item.deleted) return false;
         if( item.key.startsWith(component_key + '#') ) return true;
         return item.component_key === component_key;
       })
-      // sort by matching scope key first (best match first)
+      // Prefer the matching scope, then the active global fallback.
       .sort((a, b) => {
-        const a_scope_match = a.scope_key === scope.key ? 1 : 0;
-        const b_scope_match = b.scope_key === scope.key ? 1 : 0;
+        const a_scope_match = a.scope_key === scope.key ? 2 : a.scope_key === 'global' ? 1 : 0;
+        const b_scope_match = b.scope_key === scope.key ? 2 : b.scope_key === 'global' ? 1 : 0;
         return b_scope_match - a_scope_match;
       })
     ;

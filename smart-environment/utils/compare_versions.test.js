@@ -56,7 +56,7 @@ test('compare_versions: handles null/undefined', t => {
   t.is(compare_versions(1, null), 1);
   t.is(compare_versions(null, 1), -1);
 
-  // 0.004 vs 0.1.0 -> semver wins due to type priority, even though numeric value is lower
+  // 0.004 retains its decimal order below the 0.1.0 string tuple
   t.is(compare_versions(0.004, '0.1.0'), -1);
   t.is(compare_versions('0.1.0', 0.004), 1);
 });
@@ -70,7 +70,7 @@ test('normalize_version_value: handles various inputs', t => {
   result = normalize_version_value(2);
   t.deepEqual(result, { type: 'number', parts: [2, 0, 0] });
   result = normalize_version_value(2.1391);
-  t.deepEqual(result, { type: 'number', parts: [2, 1, 0] });
+  t.deepEqual(result, { type: 'number', parts: [2, 1.391, 0] });
   result = normalize_version_value('1.2.3');
   t.deepEqual(result, { type: 'semver', parts: [1, 2, 3] });
   result = normalize_version_value('2.0.0');
@@ -79,4 +79,27 @@ test('normalize_version_value: handles various inputs', t => {
   t.deepEqual(result, { type: 'semver', parts: [3, 0, 0] });
   result = normalize_version_value('1.2.alpha');
   t.deepEqual(result, { type: 'semver', parts: [1, 2, 0] });
+});
+
+test('legacy fractional versions keep their full numeric order against numeric and string providers', t => {
+  t.is(compare_versions(2.3, '2.2.5'), 1);
+  t.is(compare_versions('2.3.0', 2.3), 1);
+  t.is(compare_versions(0.002, 0.001), 1);
+  t.is(compare_versions(2.1392, 2.1391), 1);
+  t.is(compare_versions(2.1391, '2.1.0'), 1);
+  t.is(compare_versions(2.1391, '2.2.0'), -1);
+  t.is(compare_versions(2e-7, 1e-7), 1);
+});
+
+test('mixed provider ordering is antisymmetric and transitive', t => {
+  const values = [null, 0, '0.0.0', 0.001, 0.002, 1e-7, 2e-7, 0.1, '0.1.0',
+    2, '2.0.0', 2.1391, 2.1392, '2.1.0', '2.2.5', 2.3, '2.3.0', '2.3.1', '1.2.10'];
+  for (const a of values) {
+    for (const b of values) {
+      t.is(compare_versions(a, b) + compare_versions(b, a), 0);
+      for (const c of values) {
+        if (compare_versions(a, b) <= 0 && compare_versions(b, c) <= 0) t.true(compare_versions(a, c) <= 0);
+      }
+    }
+  }
 });
