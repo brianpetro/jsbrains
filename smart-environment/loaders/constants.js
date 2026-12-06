@@ -19,6 +19,7 @@ export const ACTION_EXPORT_PROPS = [
   'inbox',
   'tool',
   'commands',
+  'scoped_hotkeys',
   'ribbon_icons',
   'menus',
   'bases_methods',
