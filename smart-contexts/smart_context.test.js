@@ -388,3 +388,50 @@ test('get_text preserves thrown read failures for supplied snapshots', async (t)
   t.is(result, error);
 });
 
+
+test('SmartContext initializes usage without inventing a prior use', (t) => {
+  const ctx = new SmartContext(create_env(), { key: 'Named', name: 'Named' });
+  t.is(ctx.data.usage_ct, 0);
+  t.false('last_used_at' in ctx.data);
+});
+
+test('record_usage saves the count and timestamp together without changing the definition', (t) => {
+  const env = create_env();
+  const ctx = new SmartContext(env, {
+    key: 'Named', name: 'Named', usage_ct: 5, locked: true,
+    context_items: { 'note.md': { key: 'note.md' } },
+  });
+  const before = JSON.parse(JSON.stringify(ctx.data));
+  ctx.emit_event = () => t.fail('Usage bookkeeping must not emit a definition update');
+  const earliest = Date.now();
+  ctx.record_usage();
+
+  t.true(Number.isInteger(ctx.data.last_used_at));
+  t.true(ctx.data.last_used_at >= earliest);
+  t.true(ctx.data.last_used_at <= Date.now());
+  t.deepEqual(ctx.data, { ...before, usage_ct: 6, last_used_at: ctx.data.last_used_at });
+  t.true(ctx._queue_save);
+  t.is(env.smart_contexts.queue_save_calls, 1);
+
+  ctx.data.last_used_at = 1;
+  ctx.record_usage();
+  t.true(ctx.data.last_used_at >= earliest);
+  t.is(ctx.data.usage_ct, 7);
+  t.is(env.smart_contexts.queue_save_calls, 2);
+});
+
+test('record_usage tracks unnamed contexts and initializes an absent counter', (t) => {
+  for (const name of [undefined, '', '   ']) {
+    const env = create_env();
+    const ctx = new SmartContext(env, { key: 'source.md', name });
+    delete ctx.data.usage_ct;
+    const earliest = Date.now();
+    ctx.record_usage();
+
+    t.is(ctx.data.usage_ct, 1);
+    t.true(ctx.data.last_used_at >= earliest);
+    t.true(ctx.data.last_used_at <= Date.now());
+    t.is(env.smart_contexts.queue_save_calls, 1);
+    t.true(ctx._queue_save);
+  }
+});

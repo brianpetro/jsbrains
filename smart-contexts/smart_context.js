@@ -120,7 +120,7 @@ const remove_context_item_data = (context_items, key) => {
 };
 
 export class SmartContext extends CollectionItem {
-  static version = '2.0.3';
+  static version = '2.0.4';
 
   constructor(env, data = null) {
     super(env, data);
@@ -143,6 +143,7 @@ export class SmartContext extends CollectionItem {
       data: {
         key: '',
         description: '',
+        usage_ct: 0,
         context_items: {},
         exclusions: {},
         context_opts: {}, // REMOVE?
@@ -158,6 +159,18 @@ export class SmartContext extends CollectionItem {
   queue_save() {
     super.queue_save();
     this.collection.queue_save();
+  }
+
+  /**
+   * Record a successful retrieval or clipboard copy and persist both usage fields.
+   *
+   * @this {SmartContextThis}
+   * @returns {void}
+   */
+  record_usage() {
+    this.data.usage_ct = (this.data.usage_ct ?? 0) + 1;
+    this.data.last_used_at = Date.now();
+    this.queue_save();
   }
 
   /**

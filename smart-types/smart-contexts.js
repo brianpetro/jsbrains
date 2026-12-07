@@ -72,6 +72,8 @@ export const ContextItemMediaResult = {};
  * @property {string} [key] - Stable context key.
  * @property {string} [name] - Optional user-facing context name.
  * @property {string} [description] - Optional plain-text description used to discover and select the context.
+ * @property {number} [usage_ct] - Recorded successful context Tool retrievals and clipboard copies.
+ * @property {number} [last_used_at] - Epoch milliseconds of the last successful retrieval or clipboard copy; absent until recorded.
  * @property {ContextItemsData} [context_items] - Included context items and dynamic inclusion rules keyed by item key.
  * @property {ContextItemsData} [exclusions] - Durable source exclusions keyed by exact source or glob identity.
  * @property {Object.<string, unknown>} [context_opts] - Legacy context options bag retained for compatibility.
