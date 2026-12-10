@@ -1,4 +1,6 @@
 import test from 'ava';
+import { SmartBlock } from 'smart-blocks/smart_block.js';
+import { parse_markdown_blocks } from 'smart-blocks/parsers/markdown.js';
 import { create_actions_proxy } from 'smart-collections/utils/create_actions_proxy.js';
 import { DataContentAdapter } from '../adapters/data_content.js';
 import { MarkdownSourceContentAdapter } from '../adapters/markdown_source.js';
@@ -122,11 +124,11 @@ test('text and data source actions delegate through the action registry', async 
   }
 });
 
-test('markdown source action preserves the v2 embedding output', async t => {
+test('markdown source action consumes inclusive one-based exclusion ranges', async t => {
   const source = {
     _embed_input: null,
     path: 'Folder/Note.md',
-    excluded_lines: [{ start: 1, end: 1 }],
+    excluded_lines: [[2, 2]],
     collection: {
       embed_model: {
         model: {
@@ -197,4 +199,98 @@ test('markdown source action refreshes cached input from supplied content', asyn
 
   t.is(result, 'Folder > Note:\nNew content');
   t.is(read_count, 0);
+});
+
+
+function create_markdown_source(content, excluded_headings = []) {
+  const source = Object.create(SmartSource.prototype);
+  source.data = { key: 'Folder/Note.md' };
+  source.read = async () => content;
+  const source_collection = { excluded_headings };
+  const blocks = Object.entries(parse_markdown_blocks(content).blocks).map(([sub_key, lines]) => {
+    const block = Object.create(SmartBlock.prototype);
+    block.data = { key: source.key + sub_key, lines };
+    block.env = { smart_sources: source_collection };
+    block._source_override = source;
+    return block;
+  });
+  Object.defineProperties(source, {
+    blocks: { value: blocks },
+    excluded: { value: false },
+    collection: {
+      value: { embed_model: { model: { data: { max_tokens: 100 } } } },
+    },
+  });
+  return source;
+}
+
+test('markdown source action filters parsed parent and child ranges without removing the next sibling', async t => {
+  const content = 'Intro\n# Private\nSecret\n## Child\nChild secret\n# Public\nPublic text';
+  const source = create_markdown_source(content, ['Private']);
+
+  t.deepEqual(source.excluded_lines, [[2, 5], [3, 3], [4, 5], [5, 5]]);
+  t.is(await source_markdown_get_embed_input.call(source), 'Folder > Note:\nIntro\n# Public\nPublic text');
+  t.is(await source.read(), content);
+});
+
+for (const { name, content, expected } of [
+  {
+    name: 'first-line',
+    content: '# Private\nSecret\n# Public\nKeep',
+    expected: '# Public\nKeep',
+  },
+  {
+    name: 'last-line',
+    content: '# Public\nKeep\n# Private\nSecret',
+    expected: '# Public\nKeep',
+  },
+  {
+    name: 'disjoint',
+    content: '# Private\nSecret\n# Public\nKeep\n# Hidden\nSecret too',
+    expected: '# Public\nKeep',
+  },
+]) {
+  test(`markdown source action removes ${name} excluded ranges with inclusive endpoints`, async t => {
+    const source = create_markdown_source(content, ['Private', 'Hidden']);
+
+    t.is(await source_markdown_get_embed_input.call(source), `Folder > Note:\n${expected}`);
+  });
+}
+
+test('markdown source action preserves content and blank lines when no headings match', async t => {
+  const content = '\nIntro\n\n# Public\nKeep\n';
+  for (const excluded_headings of [[], ['Missing']]) {
+    const source = create_markdown_source(content, excluded_headings);
+
+    t.deepEqual(source.excluded_lines, []);
+    t.is(await source_markdown_get_embed_input.call(source), `Folder > Note:\n${content}`);
+  }
+});
+
+test('markdown source action filters explicit content while replacing cached input without reading', async t => {
+  const content = '# Private\nSecret\n# Public\nKeep';
+  const source = create_markdown_source(content, ['Private']);
+  source._embed_input = 'cached unfiltered input';
+  source.read = async () => {
+    throw new Error('read should not be called');
+  };
+
+  const result = await source_markdown_get_embed_input.call(source, { content });
+
+  t.is(result, 'Folder > Note:\n# Public\nKeep');
+  t.is(source._embed_input, result);
+});
+
+test('markdown source action removes excluded content before applying the model budget', async t => {
+  const content = `# Private\n${'secret '.repeat(100)}\n# Public\nUseful content`;
+  const source = create_markdown_source(content, ['Private']);
+  source.collection.embed_model.model.data.max_tokens = 20;
+
+  t.is(await source_markdown_get_embed_input.call(source), 'Folder > Note:\n# Public\nUseful content');
+});
+
+test('markdown source action retains path-only input when every content line is excluded', async t => {
+  const source = create_markdown_source('# Private\nSecret', ['Private']);
+
+  t.is(await source_markdown_get_embed_input.call(source), 'Folder > Note:\n');
 });

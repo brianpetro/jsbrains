@@ -389,7 +389,7 @@ export class SmartSource extends SmartEntity {
   /**
    * Retrieves the lines excluded from embedding.
    * @readonly
-   * @returns {Array<Object>} An array of objects with `start` and `end` line numbers.
+   * @returns {Array<[number, number]>} Inclusive, 1-based `[start, end]` line ranges.
    */
   get excluded_lines() {
     return this.blocks.filter(block => block.excluded).map(block => block.lines);

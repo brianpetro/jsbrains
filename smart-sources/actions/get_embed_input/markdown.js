@@ -24,8 +24,8 @@ export async function source_markdown_get_embed_input(params = {}) {
   if(this.excluded_lines.length){
     const content_lines = content.split("\n");
     this.excluded_lines.forEach(lines => {
-      const {start, end} = lines;
-      for(let i = start; i <= end; i++){
+      const [start, end] = lines;
+      for(let i = start - 1; i < end; i++){
         content_lines[i] = "";
       }
     });
