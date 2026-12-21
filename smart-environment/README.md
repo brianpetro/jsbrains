@@ -4,21 +4,30 @@
 Smart Environment orchestrates runtime configuration and coordinates Smart modules, providing a single context for collections, adapters, and settings.
 
 ## Quick Start
+
 ```js
 import { SmartEnv } from 'smart-environment';
+import { SmartFs } from 'smart-file-system/smart_fs.js';
+import { NodeFsSmartFsAdapter } from 'smart-file-system/adapters/node_fs.js';
 
 const main = {};
 const env = await SmartEnv.create(main, {
-	env_path: '/data',
-	modules: {},
-	collections: {}
+  env_path: '/data',
+  modules: {
+    smart_fs: { class: SmartFs, adapter: NodeFsSmartFsAdapter },
+  },
+  collections: {},
 });
+await env.load();
 ```
 
 ## Key APIs
-- `SmartEnv.create(main, opts)` – initialize or update the singleton environment
-- `init_module(key, opts)` – register a module such as smart_fs or smart_view
-- `render_settings(container)` – build settings UI for all modules and collections
+
+- `SmartEnv.create(main, opts)` binds one application to a fresh instance. It schedules no I/O.
+- `env.load()` starts loading. Concurrent calls share one promise through required initialization.
+- `env.invalidate_config()` marks a changed input for rebuilding on the next config read.
+
+Keep the returned instance to share an environment. Each application and its scopes resolve their own `env`. Standalone callers migrating from the global singleton should replace static waits and delayed startup with `await env.load()`.
 
 ### Key Components of `smart_env_config`
 
@@ -76,18 +85,12 @@ export const smart_env_config = {
 };
 ```
 
-## Usage Example
+## Independent environments
+
 ```js
-import { SmartEnv } from 'smart-environment';
-import { SmartFs } from 'smart-fs';
-
-const env = await SmartEnv.create({}, {
-	env_path: '/tmp/app',
-	modules: { smart_fs: { class: SmartFs } },
-	collections: {}
-});
-
-await env.init_module('smart_fs');
+const first = await SmartEnv.create({}, first_config);
+const second = await SmartEnv.create({}, second_config);
+await Promise.all([first.load(), second.load()]);
 ```
 
 ## Architecture

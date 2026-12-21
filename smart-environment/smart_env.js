@@ -22,150 +22,55 @@
 import { SmartEvents } from 'smart-events';
 import { SmartSettings } from 'smart-settings/smart_settings.js';
 import { deep_merge } from 'smart-utils/deep_merge.js';
-import { camel_case_to_snake_case } from 'smart-utils/camel_case_to_snake_case.js';
 import { normalize_exclusion_list } from 'smart-sources/utils/exclusions.js';
 import { normalize_opts } from './utils/normalize_opts.js';
 import { deep_clone_config } from './utils/deep_clone_config.js';
 import { merge_env_config } from './utils/merge_env_config.js';
 import { deep_merge_no_overwrite } from './utils/deep_merge_no_overwrite.js';
-import { compare_versions } from './utils/compare_versions.js';
 import pkg from './package.json' with { type: 'json' };
 
-const ROOT_SCOPE = typeof globalThis !== 'undefined' ? globalThis : Function('return this')();
-
-/**
- * @class SmartEnv
- * @description
- * The SmartEnv class represents a global runtime environment managing configuration,
- * references to collections, modules, and a global scope. It ensures that only one instance
- * of the environment is created and acts as a central coordination point.
- */
+/** Each environment owns its application, settings, collections and modules. */
 export class SmartEnv {
   static version = pkg.version;
   scope_name = 'smart_env';
-  static global_ref = ROOT_SCOPE;
-  global_ref = this.constructor.global_ref;
 
-  constructor(opts = {}) {
+  constructor() {
     this.state = 'init';
     this._components = {};
     this.collections = {};
-    this.load_timeout = null;
     this._load_promise = null;
-    this._collections_version_signature = null;
-    this._events = SmartEvents.create(this, build_events_opts(this.config?.modules?.smart_events));
-    if (opts.primary_main_key) this.primary_main_key = opts.primary_main_key;
   }
-  /**
-   * Builds or returns the cached configuration object.
-   * The cache is invalidated automatically whenever the "version signature"
-   * of any collection class changes (controlled by its static `version`).
-   *
-   * @returns {Object} the merged, up-to-date environment config
-   */
+
+  /** SmartEvents.create installs the event bus on this instance on first use. */
+  get events() {
+    return SmartEvents.create(this, build_events_opts(this.config.modules?.smart_events));
+  }
+
+  /** Publish only after a complete build. A failed read can be retried. */
   get config() {
-    const signature = this.compute_collections_version_signature();
-
-    if (this._config && signature === this._collections_version_signature) {
-      return this._config;
-    }
-
-    // cache miss or collections updated -> rebuild
-    this._collections_version_signature = signature;
-    this._config = {};
-
-    const sorted_configs = Object.entries(this.smart_env_configs)
-      .sort(([a_key], [b_key]) => {
-        if (!this.primary_main_key) return 0;
-        if (a_key === this.primary_main_key) return -1;
-        if (b_key === this.primary_main_key) return 1;
-        return 0;
-      })
-    ;
-
-    for (const [key, rec] of sorted_configs) {
-      if (!rec?.main) {
-        console.warn(`SmartEnv: '${key}' unloaded, skipping`);
-        delete this.smart_env_configs[key];
-        continue;
-      }
-      if (!rec?.opts) {
-        console.warn(`SmartEnv: '${key}' opts missing, skipping`);
-        continue;
-      }
-      merge_env_config(
-        this._config,
-        deep_clone_config(normalize_opts(rec.opts)),
-      );
+    if (!this._config) {
+      this._config = this.build_config();
+      this._config_revision = Symbol();
     }
     return this._config;
   }
 
-  /**
-   * Produces a deterministic string representing the current versions of every
-   * collection class across all mains. When any collection ships a higher
-   * `static version`, the signature changes - automatically invalidating the
-   * cached `config`.
-   *
-   * @returns {string} pipe-delimited version signature
-   */
-  compute_collections_version_signature() {
-    const list = [];
-
-    for (const rec of Object.values(this.smart_env_configs)) {
-      const { opts } = rec || {};
-      if (!opts) continue;
-      for (const [collection_key, def] of Object.entries(opts.collections || {})) {
-        const cls = def?.class;
-        const v = typeof cls?.version === 'number' ? cls.version : 0;
-        list.push(`${collection_key}:${v}`);
-      }
-    }
-    return list.sort().join('|');
+  /** Standalone environments use the active main's configuration only. */
+  build_config() {
+    if (!this._env_config) return {};
+    const opts = deep_clone_config(this._env_config);
+    opts.version = this.constructor.version;
+    return merge_env_config({}, normalize_opts(opts));
   }
 
-  // ========================================================================
-  // -- GLOBAL HELPERS / STATIC API                                         --
-  // ========================================================================
+  /** A scope can check its snapshot without reading or retaining the config. */
+  get config_revision() {
+    return this._config && this._config_revision;
+  }
 
-  get env_start_wait_time() {
-    if (typeof this.config.env_start_wait_time === 'number') return this.config.env_start_wait_time;
-    return 5000;
-  }
-  static get global_env() {
-    return this.global_ref.smart_env;
-  }
-  static set global_env(env) {
-    this.global_ref.smart_env = env;
-  }
-  static get mains() {
-    return Object.keys(this.global_ref.smart_env_configs || {});
-  }
-  get mains() {
-    return Object.keys(this.global_ref.smart_env_configs || {});
-  }
-  static get should_reload() {
-    if (!this.global_env) return true;
-    // Once the global env has loaded, its global reference is locked. It cannot be replaced safely.
-    if (this.global_env.state === 'loaded' || is_global_env_locked(this.global_ref)) return false;
-    if (typeof this.global_env?.constructor?.version === 'undefined') return true;
-    // If our new code is a higher version, reload:
-    if (compare_versions(this.version, this.global_env.constructor?.version) > 0) {
-      console.warn(
-        'SmartEnv: Reloading environment because of version mismatch',
-        `${this.version} > ${this.global_env.constructor.version}`,
-      );
-      return true;
-    }
-    return false;
-  }
-  static get smart_env_configs() {
-    if (!this.global_ref.smart_env_configs) this.global_ref.smart_env_configs = {};
-    return this.global_ref.smart_env_configs;
-  }
-  get smart_env_configs() {
-    if (!this.global_ref.smart_env_configs) this.global_ref.smart_env_configs = {};
-    return this.global_ref.smart_env_configs;
+  /** Call after editing configuration inputs or class versions in place. */
+  invalidate_config() {
+    this._config = null;
   }
 
   /**
@@ -180,152 +85,49 @@ export class SmartEnv {
   }
 
   /**
-   * Waits for either a specific main to be registered in the environment,
-   * or (if `opts.main` is not specified) waits for environment collections to load.
-   * @param {{main?: string, loaded?: boolean}} [opts]
-   * @returns {Promise<SmartEnv>} Resolves with the environment instance
-   */
-  static wait_for(opts = {}) {
-    return new Promise((resolve) => {
-      if (opts.main) {
-        const interval = setInterval(() => {
-          if (this.global_env && this.global_env[opts.main]) {
-            clearInterval(interval);
-            resolve(this.global_env);
-          }
-        }, 1000);
-      } else {
-        const interval = setInterval(() => {
-          if (this.global_env && this.global_env.state === 'loaded') {
-            clearInterval(interval);
-            resolve(this.global_env);
-          }
-        }, 100);
-      }
-    });
-  }
-  /**
-   * Creates or updates a SmartEnv instance.
-   * - If a global environment exists and is an older version or lacks 'init_main', it is replaced.
-   * @param {Object} main - The main object to be added to the SmartEnv instance.
-   * @param {Object} [env_config] - Options for configuring the SmartEnv instance.
-   * @returns {SmartEnv} The SmartEnv instance.
-   * @throws {TypeError} If an invalid main object is provided.
-   * @throws {Error} If there's an error creating or updating the SmartEnv instance.
+   * Bind an application to a fresh environment. Call load() to start I/O.
+   * @param {Object} main
+   * @param {Object} env_config
+   * @returns {Promise<SmartEnv>}
    */
   static async create(main, env_config) {
-    if (!main || typeof main !== 'object') {
-      throw new TypeError('SmartEnv: Invalid main object provided');
-    }
+    if (!main || typeof main !== 'object') throw new TypeError('SmartEnv: Invalid main object provided');
     if (!env_config) throw new Error("SmartEnv.create: 'env_config' parameter is required.");
-    env_config.version = this.version;
 
-    const existing_env = this.global_env;
-    this.add_main(main, env_config);
-
-    if (existing_env && (existing_env.state === 'loaded' || is_global_env_locked(this.global_ref))) {
-      return existing_env;
-    }
-
-    if (this.should_reload) {
-      const opts = {};
-      const reload_env = this.global_env;
-      if (
-        reload_env
-        && reload_env.state !== 'loaded'
-        && !is_global_env_locked(this.global_ref)
-        && compare_versions(this.version, reload_env.constructor?.version || 0) > 0
-      ) {
-        // this instance of SmartEnv is newer than the existing global_env -> supercede the old one with the new one
-        reload_env.state = 'superceded';
-        opts.primary_main_key = camel_case_to_snake_case(main.constructor.name);
-      }
-      if (this.global_env?.load_timeout) clearTimeout(this.global_env.load_timeout);
-
-      this.global_env = new this(opts);
-
-      const g = this.global_ref;
-      if (!g.all_envs) g.all_envs = [];
-      g.all_envs.push(this.global_env);
-    }
-
-    clearTimeout(this.global_env.load_timeout);
-    this.global_env.load_timeout = setTimeout(async () => {
-      await this.global_env.load();
-      this.global_env.load_timeout = null;
-    }, this.global_env.env_start_wait_time);
-
-    return this.global_env;
+    const env = new this();
+    env._main = main;
+    env._env_config = env_config;
+    env.create_env_getter(main);
+    return env;
   }
-  static add_main(main, env_config = null) {
-    if (this.global_env) {
-      this.global_env._config = null;
-      this.global_env._collections_version_signature = null;
-    }
 
-    const main_key = camel_case_to_snake_case(main.constructor.name);
-    this.smart_env_configs[main_key] = { main, opts: env_config };
-    this.create_env_getter(main);
+  /** Standalone scopes stay attached to the instance that created them. */
+  create_env_getter(scope) {
+    Object.defineProperty(scope, 'env', { configurable: true, get: () => this });
   }
-  /**
-   * Creates a dynamic environment getter on any instance object.
-   * The returned 'env' property will yield the global `smart_env`.
-   * @param {Object} instance_to_receive_getter
-   */
-  static create_env_getter(instance_to_receive_getter) {
-    Object.defineProperty(instance_to_receive_getter, 'env', {
-      configurable: true,
-      get: () => this.global_env,
-    });
-  }
-  create_env_getter(instance_to_receive_getter) {
-    this.constructor.create_env_getter(instance_to_receive_getter);
-  }
-  async load() {
+
+  /** All callers share the full load, including asynchronous after_load work. */
+  load() {
     if (this._load_promise) return this._load_promise;
-    if (this.state === 'superceded') {
-      throw new Error('This environment instance has been superceded by a newer version and cannot be loaded.');
-    }
+    if (this.state !== 'init') return Promise.reject(new Error('Cannot load an inactive environment.'));
 
     this.state = 'loading';
-    this._load_promise = this.run_load();
-    try {
-      await this._load_promise;
-      if (this.state === 'superceded') return this;
-      await this.after_load();
-      if (this.state === 'superceded') return this;
-      this.state = 'loaded';
-      // prevent any future reloads by locking the global reference
-      const _instance = this;
-      Object.defineProperty(this.global_ref, 'smart_env', {
-        get() {
-          return _instance;
-        },
-        set(incoming_env) {
-          _instance.handle_env_load_attempt_after_loaded(incoming_env);
-        },
-        configurable: false,
-      });
-      return this;
-    } catch (e) {
-      if (this.state === 'superceded') {
-        console.warn('SmartEnv load aborted because this environment was superceded by a newer version.');
+    // Publish the promise before any user code can re-enter load().
+    this._load_promise = Promise.resolve().then(async () => {
+      try {
+        if (this.state === 'loading') await this.run_load();
+        if (this.state === 'loading') await this.after_load();
+        if (this.state === 'loading') this.state = 'loaded';
         return this;
+      } catch (error) {
+        if (this.state !== 'loading') return this;
+        this.state = 'load_error';
+        throw error;
       }
-      console.error('Error loading SmartEnv:', e);
-      this.state = 'load_error';
-    } finally {
-      // this._load_promise = null;
-    }
+    });
+    return this._load_promise;
   }
-  /**
-   * Handle load attempts after load
-   */
-  handle_env_load_attempt_after_loaded(incoming_env) {
-    console.warn('Received attempt to load another SmartEnv after one has already loaded', incoming_env);
-    // stacktrace to help identify source of load attempt:
-    console.warn(new Error('Stacktrace of SmartEnv load attempt after environment is already loaded'));
-  }
+
   async run_load() {
     await this.fs.load_files(); // skip exclusions; detect env_data_dir
     if (!this.settings) await SmartSettings.create(this);
@@ -333,29 +135,13 @@ export class SmartEnv {
       // takes precedence over default_settings in collection classes (merged by subsequent init_collections)
       deep_merge_no_overwrite(this.settings, this.config.default_settings);
     }
-    this.smart_settings.save();
+    await this.smart_settings.save();
     await this.init_collections();
-    for (const [main_key, { main }] of Object.entries(this.smart_env_configs)) {
-      this[main_key] = main;
-    }
     await this.ready_to_load_collections();
     await this.load_collections();
     return this;
   }
-  /**
-   * Must call before calling `load()`. If it returns false, the load process is aborted.
-   * @returns {Promise<void>}
-   */
-  async before_load() {
-    return true;
-  }
-
-  /**
-   * Called automatically after `load()` completes. Override to perform any actions that require a fully loaded environment (e.g. registering source watchers, workspace events, etc).
-   * Completes before state is set to 'loaded', so any async operations here will delay the environment becoming available.
-   *
-   * @returns {Promise<void>}
-   */
+  /** Required initialization that must complete before the environment is ready. */
   async after_load() {}
   /**
    * Initializes collection classes if they have an 'init' function.
@@ -397,7 +183,6 @@ export class SmartEnv {
   }
   /**
    * Hook/Override this method to wait for any conditions before loading collections.
-   * @param {Object} main
    */
   async ready_to_load_collections() {
     // OVERRIDE IF NEEDED TO WAIT BEFORE LOADING COLLECTIONS
@@ -425,20 +210,6 @@ export class SmartEnv {
       }
     }
   }
-  /**
-   * Removes a main from the global.smart_env_configs to exclude it on reload
-   * @param {Class} main
-   * @param {Object|null} [unload_config=null]
-   */
-  static unload_main(main) {
-    const main_key = camel_case_to_snake_case(main.constructor.name);
-    this.smart_env_configs[main_key] = null;
-    delete this.smart_env_configs[main_key];
-  }
-  unload_main(main) {
-    this.constructor.unload_main(main);
-  }
-
   /**
    * Triggers a save event in all known collections.
    */
@@ -498,10 +269,6 @@ export class SmartEnv {
    */
   get settings_config() {
     return {};
-  }
-
-  get global_prop() {
-    return this.opts.global_prop ?? 'smart_env';
   }
 
   get fs_module_config() {
@@ -650,9 +417,8 @@ export class SmartEnv {
   get collections_loaded() {
     return this.state === 'loaded';
   }
-  /** @deprecated Use this['main_class_name'] instead of this.main/this.plugin */
   get main() {
-    return this.smart_env_configs[this.mains[0]]?.main;
+    return this._main;
   }
   /**
    * @deprecated use component pattern instead
@@ -705,8 +471,4 @@ function build_events_opts(module_config) {
 
 function get_version_number(subject) {
   return typeof subject?.version === 'number' ? subject.version : 0;
-}
-
-function is_global_env_locked(global_ref) {
-  return Object.getOwnPropertyDescriptor(global_ref, 'smart_env')?.configurable === false;
 }

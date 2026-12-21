@@ -172,7 +172,6 @@ export const SmartEnvModalConfig = {};
  * @property {Object.<string, (import('./smart-environment.js').SmartEnvActionConfig|import('./smart-environment.js').SmartEnvActionMap)>} [actions] - Flat action registry or legacy scoped action map.
  * @property {Object.<string, import('./smart-environment.js').SmartEnvModalConfig>} [modals] - Optional modal registry.
  * @property {Object.<string, unknown>} [default_settings] - Default runtime settings values.
- * @property {number} [env_start_wait_time] - Delay before Smart Environment auto-load begins.
  */
 export const SmartEnvConfig = {};
 
@@ -180,12 +179,15 @@ export const SmartEnvConfig = {};
  * @typedef {Object} SmartEnvCore
  * @property {unknown} settings - Runtime settings store, narrowed by the environment extension type.
  * @property {unknown} events - Runtime event bus, narrowed by the environment extension type.
- * @property {import('./smart-environment.js').SmartEnvConfig} config - Merged Smart Environment configuration.
+ * @property {import('./smart-environment.js').SmartEnvConfig} config - Current Smart Environment configuration.
+ * @property {symbol|null} [config_revision] - Published snapshot identity, null when invalidated.
+ * @property {() => void} [invalidate_config] - Rebuild on the next read after in-place input changes.
  * @property {string} state - Current environment lifecycle state.
+ * @property {() => Promise<SmartEnvCore>} load - Start loading or join the existing load.
  * @property {Object.<string, string|null>} collections - Collection load-state registry.
  * @property {Object.<string, unknown>} [opts] - Normalized runtime environment options.
  * @property {(target: object) => void} create_env_getter - Defines an environment getter on a target object.
- * @property {(main: object) => void} [unload_main] - Unregisters a main from the shared environment.
+ * @property {object} [main] - The current application or host owner.
  */
 export const SmartEnvCore = {};
 

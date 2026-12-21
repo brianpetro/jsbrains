@@ -50,12 +50,14 @@ class TestMultiFileSourceMain {
 async function load_env() {
   const temp_main = new TestMultiFileSourceMain();
   const temp_env = await SmartEnv.create(temp_main, temp_main.smart_env_config);
+  await temp_env.load();
   
   await temp_env.smart_sources.process_source_import_queue();
   await temp_env.smart_sources.process_save_queue();
   
   const main = new TestMultiFileSourceMain();
   const env = await SmartEnv.create(main, main.smart_env_config);
+  await env.load();
   env.smart_sources.process_source_import_queue = async () => {};
   return env;
 }

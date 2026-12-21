@@ -84,6 +84,7 @@ async function create_test_env() {
     }
   });
 
+  await env.load();
   await env.smart_sources.init_items();
   return env;
 }

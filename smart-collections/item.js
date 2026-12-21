@@ -6,7 +6,7 @@ import { camel_case_to_snake_case } from 'smart-utils/camel_case_to_snake_case.j
 import { collection_instance_name_from } from "./utils/collection_instance_name_from.js";
 import { deep_equal } from "./utils/deep_equal.js";
 import { get_item_display_name } from "./utils/get_item_display_name.js";
-import { create_actions_proxy } from './utils/create_actions_proxy.js';
+import { get_scoped_actions } from './utils/create_actions_proxy.js';
 
 /** @typedef {import('./collection.js').Collection} Collection */
 /** @typedef {import('smart-types').CollectionEnv} CollectionEnv */
@@ -318,13 +318,18 @@ export class CollectionItem {
    * @returns {Object}
    */
   get actions() {
-    if (!this._actions) {
-      this._actions = create_actions_proxy(this, [
-        this.env.config.actions, // main actions scope for actions/ exports
-        this.env.opts.items?.[this.item_type_key]?.actions, // DEPRECATED OR KEEP?
-      ]);
-    }
-    return this._actions;
+    return get_scoped_actions(this);
+  }
+
+  /** @this {CollectionItemThis} */
+  get action_sources() {
+    const env = this.env;
+    const config = env.config;
+    const key = this.item_type_key;
+    return [
+      config.actions, // main actions scope for actions/ exports
+      env.opts?.items?.[key]?.actions ?? config.items?.[key]?.actions,
+    ];
   }
 
   /**

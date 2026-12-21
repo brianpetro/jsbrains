@@ -2,7 +2,7 @@
 
 import { deep_merge } from 'smart-utils/deep_merge.js';
 import { compare_versions } from 'smart-utils/compare_versions.js';
-import { create_actions_proxy } from './utils/create_actions_proxy.js';
+import { get_scoped_actions } from './utils/create_actions_proxy.js';
 
 /** @typedef {import('./item.js').CollectionItem} CollectionItem */
 /** @typedef {import('./adapters/_adapter.js').CollectionDataAdapter} CollectionDataAdapter */
@@ -59,6 +59,8 @@ export class Collection {
     if (opts.collection_key) this.collection_key = opts.collection_key;
     this.env[this.collection_key] = this;
     this.config = this.env.config;
+    // init_collections shallow-copies the original Action source into opts.
+    this._inherited_actions = this.config?.collections?.[this.collection_key]?.actions;
     this.items = {};
     this.loaded = null;
     this._loading = false;
@@ -557,27 +559,33 @@ export class Collection {
    * @returns {Object} Bound action functions keyed by name.
    */
   get actions() {
-    if (!this.constructor.key) this.constructor.key = this.collection_key;
-    if (!this._actions) {
-      // TODO: clarified scope of action modules that should be included
-      this._actions = create_actions_proxy(this, [
-        this.env?.config?.actions,
-        this.env?.config?.collections?.[this.collection_key]?.actions,
-        this.env?.opts?.collections?.[this.collection_key]?.actions,
-        this.opts?.actions,
-      ]);
-    }
-    return this._actions;
+    return get_scoped_actions(this);
   }
 
   /**
-   * Clears cached actions proxy and rebuilds on next access.
+   * Ordered from environment defaults to explicit collection options.
+   * @this {CollectionThis}
+   */
+  get action_sources() {
+    if (!this.constructor.key) this.constructor.key = this.collection_key;
+    const env = this.env;
+    const config = env.config;
+    const key = this.collection_key;
+    const sources = [config?.actions, config?.collections?.[key]?.actions];
+    const opts = env.opts;
+    if (opts !== config) sources.push(opts?.collections?.[key]?.actions);
+    const local_actions = this.opts?.actions;
+    if (local_actions && local_actions !== this._inherited_actions) sources.push(local_actions);
+    return sources;
+  }
+
+  /**
+   * Rebind the latest sources while preserving explicit overrides.
    * @this {CollectionThis}
    * @returns {Object} Rebuilt proxy with latest source snapshot.
    */
   refresh_actions() {
-    this._actions = null;
-    return this.actions;
+    return get_scoped_actions(this, true);
   }
 
   // debounce running process save queue

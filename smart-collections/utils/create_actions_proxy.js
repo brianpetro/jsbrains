@@ -24,11 +24,32 @@ export function create_actions_proxy(ctx, actions_source) {
     ? actions_source
     : [actions_source || empty_actions];
   const target = Object.create(null);
-  proxy_state.set(target, {
-    ctx,
-    registry: get_actions_registry(actions_sources),
-  });
-  return new Proxy(target, actions_proxy_handler);
+  const proxy = new Proxy(target, actions_proxy_handler);
+  const state = { ctx, registry: get_actions_registry(actions_sources) };
+  proxy_state.set(target, state);
+  proxy_state.set(proxy, state);
+  return proxy;
+}
+
+/**
+ * Keep the active proxy until the environment publishes a different configuration.
+ * Only explicit writes survive a refresh. Cached bindings and misses stay on the old proxy.
+ * @param {ActionsProxyContext} ctx
+ * @param {boolean} [refresh]
+ */
+export function get_scoped_actions(ctx, refresh = false) {
+  const env = ctx.env;
+  if (!refresh && ctx._actions && ctx._actions_revision === env.config_revision) return ctx._actions;
+
+  const previous = ctx._actions;
+  const actions = create_actions_proxy(ctx, ctx.action_sources);
+  const prior = proxy_state.get(previous);
+  if (prior?.overrides && prior.ctx === ctx) {
+    for (const key of prior.overrides) actions[key] = previous[key];
+  }
+  ctx._actions = actions;
+  ctx._actions_revision = env.config_revision;
+  return actions;
 }
 
 const actions_proxy_handler = {
@@ -73,16 +94,17 @@ const actions_proxy_handler = {
 
   defineProperty(target, prop, descriptor) {
     if (!("value" in descriptor)) return false;
-    target[prop] = descriptor.value;
-    return true;
+    return this.set(target, prop, descriptor.value);
   },
 
   set(target, prop, value) {
+    (proxy_state.get(target).overrides ??= new Set()).add(prop);
     target[prop] = value;
     return true;
   },
 
   deleteProperty(target, prop) {
+    proxy_state.get(target).overrides?.delete(prop);
     if (has_own(target, prop)) delete target[prop];
     return true;
   },

@@ -6,7 +6,6 @@ class TempCollection extends Collection {}
 
 test('to_json serializes collection item data', t => {
   const env = new SmartEnv();
-  SmartEnv.global_env = env;
   const col = new TempCollection(env, { collection_key: 'temp_collection' });
   col.items = { first: { data: { foo: 'bar' } } };
   const json = env.to_json();
@@ -15,7 +14,6 @@ test('to_json serializes collection item data', t => {
 
 test('export_json returns stringified environment JSON', t => {
   const env = new SmartEnv();
-  SmartEnv.global_env = env;
   const col = new TempCollection(env, { collection_key: 'temp_collection' });
   col.items = { one: { data: { hello: 'world' } } };
   const json_str = env.export_json('env.json');
