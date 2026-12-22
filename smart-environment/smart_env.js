@@ -136,6 +136,7 @@ export class SmartEnv {
       deep_merge_no_overwrite(this.settings, this.config.default_settings);
     }
     await this.smart_settings.save();
+    if (this.state !== 'loading') return;
     await this.init_collections();
     await this.ready_to_load_collections();
     await this.load_collections();
