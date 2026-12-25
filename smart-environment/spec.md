@@ -88,7 +88,7 @@ This file describes how `SmartEnv` stores and manages its configuration data (`t
 		- Scopes created by a standalone instance keep that instance through their `env` getters.
 4. Settings Data (`smart_env.json`)
 		
-		- Stored in `this.data_fs_path` (defaults to `<env_path>/.smart-env` in many cases).
+		- Stored in `<env_path>/.smart-env/smart_env.json`.
 		- `load_settings` merges from file into in-memory defaults, so final `settings` is effectively:
 				
 				```
@@ -108,6 +108,6 @@ This file describes how `SmartEnv` stores and manages its configuration data (`t
 - Access the current application through `env.main`.
 - Directory Paths:
 		- `env_path` can be absolute or relative.
-		- `env_data_dir` defaults to `.smart-env`, but the system detects existing `smart_env.json` files to confirm or override.
+		- `env_data_dir` is always `.smart-env` relative to `env_path`.
 
 

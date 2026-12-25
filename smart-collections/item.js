@@ -463,8 +463,13 @@ export class CollectionItem {
    * @returns {Object}
    */
   get settings() {
-    if (!this.env.settings[this.collection_key]) this.env.settings[this.collection_key] = {};
-    return this.env.settings[this.collection_key];
+    const { settings, smart_settings } = this.env;
+    const key = this.collection_key;
+    if (!settings[key]) {
+      if (smart_settings?.apply_defaults) smart_settings.apply_defaults({}, key);
+      else settings[key] = {};
+    }
+    return settings[key];
   }
 
   /**

@@ -21,12 +21,10 @@
 
 import { SmartEvents } from 'smart-events';
 import { SmartSettings } from 'smart-settings/smart_settings.js';
-import { deep_merge } from 'smart-utils/deep_merge.js';
 import { normalize_exclusion_list } from 'smart-sources/utils/exclusions.js';
 import { normalize_opts } from './utils/normalize_opts.js';
 import { deep_clone_config } from './utils/deep_clone_config.js';
 import { merge_env_config } from './utils/merge_env_config.js';
-import { deep_merge_no_overwrite } from './utils/deep_merge_no_overwrite.js';
 import pkg from './package.json' with { type: 'json' };
 
 /** Each environment owns its application, settings, collections and modules. */
@@ -48,11 +46,13 @@ export class SmartEnv {
 
   /** Publish only after a complete build. A failed read can be retried. */
   get config() {
-    if (!this._config) {
-      this._config = this.build_config();
-      this._config_revision = Symbol();
+    while (!this._config?.revision) {
+      // Invalidation during a build detaches this snapshot, including its revision.
+      const snapshot = this._config = {};
+      snapshot.value = this.build_config();
+      snapshot.revision = Symbol();
     }
-    return this._config;
+    return this._config.value;
   }
 
   /** Standalone environments use the active main's configuration only. */
@@ -65,7 +65,7 @@ export class SmartEnv {
 
   /** A scope can check its snapshot without reading or retaining the config. */
   get config_revision() {
-    return this._config && this._config_revision;
+    return this._config?.revision;
   }
 
   /** Call after editing configuration inputs or class versions in place. */
@@ -117,10 +117,10 @@ export class SmartEnv {
       try {
         if (this.state === 'loading') await this.run_load();
         if (this.state === 'loading') await this.after_load();
-        if (this.state === 'loading') this.state = 'loaded';
+        if (this.state === 'loading') await this.publish_loaded();
         return this;
       } catch (error) {
-        if (this.state !== 'loading') return this;
+        if (this.state !== 'loading' && this.state !== 'loaded') return this;
         this.state = 'load_error';
         throw error;
       }
@@ -128,54 +128,68 @@ export class SmartEnv {
     return this._load_promise;
   }
 
+  /** Share settings and collection construction without loading collection data. */
+  init() {
+    return this._init_promise ??= Promise.resolve().then(async () => {
+      await this.prepare_data_dir();
+      if (this.state !== 'init' && this.state !== 'loading') return;
+      if (!this.settings) await SmartSettings.create(this);
+      const config = this.config;
+      // Custom loaders and preinstalled settings need defaults before collection initialization.
+      apply_defaults(this, config.default_settings);
+      if (this.state === 'init' || this.state === 'loading') await this.init_collections(config);
+    }).catch(error => {
+      this._init_promise = null;
+      throw error;
+    });
+  }
+
+  /** Standalone source collections use this inventory during initialization. */
+  prepare_data_dir() {
+    return this.fs.load_files();
+  }
+
   async run_load() {
-    await this.fs.load_files(); // skip exclusions; detect env_data_dir
-    if (!this.settings) await SmartSettings.create(this);
-    if (this.config.default_settings) {
-      // takes precedence over default_settings in collection classes (merged by subsequent init_collections)
-      deep_merge_no_overwrite(this.settings, this.config.default_settings);
-    }
-    await this.smart_settings.save();
+    await this.init();
     if (this.state !== 'loading') return;
-    await this.init_collections();
     await this.ready_to_load_collections();
     await this.load_collections();
     return this;
   }
+
   /** Required initialization that must complete before the environment is ready. */
   async after_load() {}
+
+  /** Publish readiness only after all required work succeeds. */
+  publish_loaded() {
+    this.state = 'loaded';
+  }
+
   /**
    * Initializes collection classes if they have an 'init' function.
    * @param {Object} [config=this.config]
    */
-  async init_collections(config = this.config) {
+  async init_collections(config) {
+    // The initial snapshot already supplied its defaults.
+    if (!config) {
+      config = this.config;
+      apply_defaults(this, config.default_settings);
+    }
     for (const key of Object.keys(config.collections || {})) {
       const collection_config = config.collections[key] || {};
       const _class = collection_config.class;
+      const existing_collection = this[key];
+      // Repeated initialization must not merge class defaults into live settings again.
+      if (this.collections[key] && existing_collection?.constructor === _class) continue;
 
-      if (_class?.default_settings) {
-        deep_merge_no_overwrite(
-          this.settings,
-          {
-            [key]: _class.default_settings,
-          },
-        );
-      }
+      const defaults = _class?.default_settings;
+      if (defaults) apply_defaults(this, { [key]: defaults });
       if (!_class || typeof _class.init !== 'function') continue;
 
-      const existing_collection = this[key];
-      if (existing_collection) {
-        const should_replace_collection = existing_collection.constructor !== _class
-          || get_version_number(_class) > get_version_number(existing_collection.constructor)
-        ;
-
-        if (should_replace_collection) {
-          existing_collection.unload?.();
-          this[key] = null;
-          this.collections[key] = null;
-        } else if (this.collections[key]) {
-          continue;
-        }
+      if (existing_collection && existing_collection.constructor !== _class) {
+        existing_collection.unload?.();
+        this[key] = null;
+        this.collections[key] = null;
       }
 
       await _class.init(this, { ...collection_config });
@@ -190,11 +204,11 @@ export class SmartEnv {
   }
   /**
    * Loads any available collections, processing their load queues.
-   * @param {Object} [collections=this.collections] - Key-value map of collection instances.
+   * @param {Object} [collections=this.collections] - Key-value map of collection states.
    */
   async load_collections(collections = this.collections) {
     const collection_keys = Object.keys(collections || {})
-      .filter((key) => collections[key] !== 'loaded')
+      .filter((key) => collections[key] === 'init')
       .sort((a, b) => {
         const order_a = this.config.collections?.[a]?.load_order || 0;
         const order_b = this.config.collections?.[b]?.load_order || 0;
@@ -287,28 +301,7 @@ export class SmartEnv {
   }
 
   get env_data_dir() {
-    const env_settings_files =
-      this.fs.file_paths?.filter((path) => path.endsWith('smart_env.json')) || [];
-    let env_data_dir = '.smart-env';
-    if (env_settings_files.length > 0) {
-      if (env_settings_files.length > 1) {
-        // pick one with most files in it
-        const env_data_dir_counts = env_settings_files.map((path) => {
-          const dir = path.split('/').slice(-2, -1)[0];
-          return {
-            dir,
-            count: this.fs.file_paths.filter((p) => p.includes(dir)).length,
-          };
-        });
-        env_data_dir = env_data_dir_counts.reduce(
-          (max, dir_obj) => (dir_obj.count > max.count ? dir_obj : max),
-          env_data_dir_counts[0],
-        ).dir;
-      } else {
-        env_data_dir = env_settings_files[0].split('/').slice(-2, -1)[0];
-      }
-    }
-    return env_data_dir;
+    return '.smart-env';
   }
 
   get data_fs() {
@@ -323,8 +316,9 @@ export class SmartEnv {
 
   get data_fs_path() {
     if (!this._data_fs_path) {
-      this._data_fs_path = (this.opts.env_path
-        + (this.opts.env_path ? (this.opts.env_path.includes('\\') ? '\\' : '/') : '')
+      const env_path = this.opts.env_path || '';
+      this._data_fs_path = (env_path
+        + (env_path ? (env_path.includes('\\') ? '\\' : '/') : '')
         + this.env_data_dir).replace(/\\\\/g, '\\').replace(/\/\//g, '/')
       ;
     }
@@ -351,10 +345,17 @@ export class SmartEnv {
    * @returns {Promise<Object>} the loaded settings
    */
   async load_settings() {
-    if (!(await this.data_fs.exists('smart_env.json'))) await this.save_settings({});
-    // must deep copy default_settings to avoid mutating the original object (prevents unexpected behavior)
-    let settings = JSON.parse(JSON.stringify(this.config.default_settings || {})); // set defaults if provided
-    deep_merge(settings, JSON.parse(await this.data_fs.read('smart_env.json'))); // load saved settings
+    let saved = {};
+    if (await this.data_fs.exists('smart_env.json')) {
+      saved = JSON.parse(await this.data_fs.read('smart_env.json'));
+      if (saved === null || typeof saved !== 'object' || Array.isArray(saved)) {
+        throw new TypeError('smart_env.json must contain a settings object.');
+      }
+    } else if (!(await this.data_fs.exists(''))) {
+      // Collections can create subdirectories before the first settings edit.
+      await this.data_fs.mkdir('');
+    }
+    const settings = SmartSettings.apply_defaults(saved, this.config.default_settings);
     this._saved = true;
 
     const smart_sources_settings = settings.smart_sources;
@@ -453,6 +454,12 @@ export class SmartEnv {
   }
 }
 
+// Standalone callers can supply a plain settings object.
+function apply_defaults(env, defaults) {
+  if (env.smart_settings?.apply_defaults) env.smart_settings.apply_defaults(defaults);
+  else SmartSettings.apply_defaults(env.settings, defaults);
+}
+
 function collection_to_plain(collection) {
   return {
     items: Object.fromEntries(
@@ -468,8 +475,4 @@ function build_events_opts(module_config) {
   }
   const adapter_class = module_config.adapter_class || module_config.adapter;
   return adapter_class ? { adapter_class } : {};
-}
-
-function get_version_number(subject) {
-  return typeof subject?.version === 'number' ? subject.version : 0;
 }

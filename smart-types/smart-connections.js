@@ -645,7 +645,6 @@ export const ConnectionsPlugin = {};
  * @property {boolean} [is_pro]
  * @property {{settings?: {native_notice_attention?: boolean}}} [event_logs]
  * @property {{_loaded?: boolean}} [smart_graph_plugin]
- * @property {(plugin: ConnectionsPlugin) => void} [unload_main]
  * @property {(menu_key: string, menu: ConnectionsMenu, scope: object, params?: ConnectionsActionParams) => void} [build_menu]
  */
 export const ConnectionsEnvExtensions = {};

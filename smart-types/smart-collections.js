@@ -184,7 +184,7 @@ export const FileSystem = {};
  * @property {import('./smart-events.js').SmartEvents<CollectionEventPayload & Object.<string, unknown>>} [events] - Event bus.
  * @property {FileSystem} [data_fs] - Data filesystem adapter.
  * @property {(module_key: string) => unknown} [init_module] - Lazy module initializer.
- * @property {{save?: () => Promise<void>|void}} [smart_settings] - Settings persistence module.
+ * @property {{save?: () => Promise<void>|void, apply_defaults?: (defaults: Object, group_key?: string) => void}} [smart_settings] - Settings module.
  */
 export const CollectionEnv = {};
 

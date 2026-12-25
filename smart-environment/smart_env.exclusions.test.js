@@ -33,6 +33,24 @@ function create_env_with_saved_settings(saved_settings, auto_excluded_files = []
   return env;
 }
 
+test('load_settings rejects non-object roots before installing or writing settings', async t => {
+  for (const saved of [[], false, null]) {
+    const env = create_env_with_saved_settings(saved);
+    await t.throwsAsync(env.load_settings(), { message: /smart_env\.json/ });
+  }
+});
+
+test('loading defaults without a settings file does not schedule a save', async t => {
+  const env = create_env_with_saved_settings({});
+  env.state = 'init';
+  env.fs.load_files = async () => {};
+  env.data_fs.exists = async path => path === '';
+  env.data_fs.write = () => t.fail('unexpected write');
+  await env.load();
+  t.is(env.settings.smart_sources.file_exclusions, 'Untitled');
+  t.is(env.smart_settings.save_timeout, null);
+});
+
 test('load_settings repairs short-lived array values without persisting runtime exclusions', async (t) => {
   const auto_excluded_path = 'Generated, overlong source.md';
   const env = create_env_with_saved_settings({

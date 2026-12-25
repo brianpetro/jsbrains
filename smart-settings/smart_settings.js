@@ -17,6 +17,30 @@ export class SmartSettings {
     this.save_delay_ms = typeof opts.save_delay_ms === 'number' ? opts.save_delay_ms : 1000;
   }
 
+  /**
+   * Fill missing settings without sharing mutable defaults. An existing list,
+   * including an empty one, is a complete user setting.
+   */
+  static apply_defaults(settings, defaults) {
+    for (const [key, value] of Object.entries(defaults || {})) {
+      if (!Object.hasOwn(settings, key)) settings[key] = snapshot_value(value);
+      else if (is_record(value) && is_record(settings[key])) {
+        SmartSettings.apply_defaults(settings[key], value);
+      }
+    }
+    return settings;
+  }
+
+  /**
+   * Apply defaults to the backing object without observing initialization as an edit.
+   * @param {Object} defaults
+   * @param {string} [group_key] Initialize a collection group on its first read.
+   */
+  apply_defaults(defaults, group_key) {
+    const target = group_key === undefined ? this._settings : (this._settings[group_key] ||= {});
+    SmartSettings.apply_defaults(target, defaults);
+  }
+
   static async create(main, opts = {}) {
     const smart_settings = new this(main, opts);
     await smart_settings.load();
@@ -123,7 +147,8 @@ function observe_object(obj, on_change) {
       const property_path = [...path, property];
       const previous_snapshot = snapshot_value(target[property]);
       const next_snapshot = snapshot_value(value);
-      target[property] = wrap_value(value, property_path);
+      // Reads wrap nested objects. Storing a proxy here would observe a later edit twice.
+      target[property] = proxy_targets.get(value) ?? value;
       if (has_changed(previous_snapshot, next_snapshot)) {
         on_change({
           type: 'set',
@@ -203,6 +228,10 @@ function serialize_value(value) {
   } catch (error) {
     return `object:${String(value)}`;
   }
+}
+
+function is_record(value) {
+  return is_observable(value) && Object.getPrototypeOf(value) === Object.prototype;
 }
 
 function is_observable(value) {

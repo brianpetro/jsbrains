@@ -98,3 +98,23 @@ test('payload immutability when bus freezes', async t => {
   const event = main.env.events.last_call().payload;
   t.throws(() => { event.foo = 'bar'; }, { instanceOf: TypeError });
 });
+
+test('applying defaults fills missing keys and keeps user values and complete lists', t => {
+  const saved = { view: { enabled: false, count: 0, label: '', empty: null, list: [] } };
+  SmartSettings.apply_defaults(saved, {
+    view: { enabled: true, count: 2, label: 'default', empty: {}, list: ['default'], mode: 'manual' },
+  });
+  SmartSettings.apply_defaults(saved, { view: { mode: 'auto', size: 5 } });
+  t.deepEqual(saved.view, { enabled: false, count: 0, label: '', empty: null, list: [], mode: 'manual', size: 5 });
+});
+
+test('reapplying defaults is silent and editing a nested default emits once', async t => {
+  const { main, smart_settings, events } = await setup();
+  const defaults = { view: { filters: [{ name: 'default' }] } };
+  SmartSettings.apply_defaults(main.settings, defaults);
+  SmartSettings.apply_defaults(main.settings, defaults);
+  main.settings.view.filters[0].name = 'saved';
+  clear_save_timer(smart_settings);
+  t.deepEqual(events.calls.map(({ payload }) => payload.path_string), ['view', 'view.filters.0.name']);
+  t.is(defaults.view.filters[0].name, 'default');
+});

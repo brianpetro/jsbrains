@@ -154,7 +154,6 @@ export const LookupPlugin = {};
  * @property {{settings?: {native_notice_attention?: boolean}}} [event_logs] - Event log settings.
  * @property {{emit?: (event_key: string, payload?: Object.<string, unknown>) => unknown}} [events] - Environment event bus.
  * @property {(menu_key: string, menu: unknown, scope: LookupList|LookupLists|LookupView, params?: LookupComponentParams) => unknown} [build_menu] - Builds registered menu actions.
- * @property {(plugin: LookupPlugin) => unknown} [unload_main] - Unloads a plugin from the environment.
  */
 export const LookupEnvironment = {};
 
