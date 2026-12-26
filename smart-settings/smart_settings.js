@@ -41,6 +41,17 @@ export class SmartSettings {
     SmartSettings.apply_defaults(target, defaults);
   }
 
+  /**
+   * Normalize one group synchronously during initialization without scheduling an edit.
+   * @param {string} group_key
+   * @param {(group: Object) => void} initialize
+   */
+  init_group(group_key, initialize) {
+    const group = this._settings[group_key];
+    if (!is_observable(group) || Array.isArray(group)) this._settings[group_key] = {};
+    initialize(this._settings[group_key]);
+  }
+
   static async create(main, opts = {}) {
     const smart_settings = new this(main, opts);
     await smart_settings.load();
