@@ -598,10 +598,8 @@ export const ConnectionsMarkdownPostProcessorContext = {};
  * @property {{unload: () => void}} [notices]
  * @property {boolean} [update_available]
  * @property {string} [latest_release_version]
- * @property {(() => void)} [connections_view_location_listener]
  * @property {ConnectionsFooterViewScope} [connections_footer_view]
  * @property {(params?: object) => Promise<unknown>|unknown} [open_connections_view]
- * @property {(...args: unknown[]) => Promise<unknown>|unknown} [_open_connections_view_base]
  * @property {(target_path: string, event?: Event|null) => Promise<void>|void} [open_note]
  * @property {() => ConnectionsEditorView|null} get_editor_view
  * @property {(tab: object) => void} addSettingTab
