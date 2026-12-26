@@ -1,5 +1,12 @@
 import { camel_case_to_snake_case } from "smart-utils/camel_case_to_snake_case.js";
 
+// Older bundles can still supply the retired collection under an alias.
+export function is_legacy_component_collection(key, definition) {
+  return camel_case_to_snake_case(key) === 'smart_components'
+    || definition?.collection_key === 'smart_components'
+    || definition?.class?.collection_key === 'smart_components';
+}
+
 /**
  * Normalizes the options for the SmartEnv instance (mutates the object)
  * - converts camelCase keys in `collections` to snake_case
@@ -12,7 +19,17 @@ export function normalize_opts(opts) {
   if (!opts.modules) opts.modules = {};
   if (!opts.items) opts.items = {};
 
+  // Normalize before comparing contributions so each renderer keeps its own metadata.
+  for (const [key, entry] of Object.entries(opts.components || {})) {
+    if (typeof entry !== 'function') continue;
+    opts.components[key] = { ...entry, render: entry };
+    if (entry.version !== undefined) opts.components[key].version = entry.version;
+  }
   Object.entries(opts.collections).forEach(([key, val]) => {
+    if (is_legacy_component_collection(key, val)) {
+      delete opts.collections[key];
+      return;
+    }
     if (typeof val === 'function') {
       opts.collections[key] = { class: val };
     }
@@ -42,6 +59,9 @@ export function normalize_opts(opts) {
       delete opts.modules[key];
     }
   });
-  if (!opts.items) opts.items = {};
+  // A legacy bundle may also have projected its item type into the shared input.
+  for (const key of Object.keys(opts.items)) {
+    if (camel_case_to_snake_case(key) === 'smart_component') delete opts.items[key];
+  }
   return opts;
 }

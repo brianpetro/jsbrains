@@ -22,7 +22,7 @@
 import { SmartEvents } from 'smart-events';
 import { SmartSettings } from 'smart-settings/smart_settings.js';
 import { normalize_exclusion_list } from 'smart-sources/utils/exclusions.js';
-import { normalize_opts } from './utils/normalize_opts.js';
+import { is_legacy_component_collection, normalize_opts } from './utils/normalize_opts.js';
 import { deep_clone_config } from './utils/deep_clone_config.js';
 import { merge_env_config } from './utils/merge_env_config.js';
 import pkg from './package.json' with { type: 'json' };
@@ -34,7 +34,7 @@ export class SmartEnv {
 
   constructor() {
     this.state = 'init';
-    this._components = {};
+    this.smart_components = { render_component: this.render_component.bind(this) };
     this.collections = {};
     this._load_promise = null;
   }
@@ -71,6 +71,7 @@ export class SmartEnv {
   /** Call after editing configuration inputs or class versions in place. */
   invalidate_config() {
     this._config = null;
+    this._smart_view = null;
   }
 
   /**
@@ -177,6 +178,8 @@ export class SmartEnv {
     }
     for (const key of Object.keys(config.collections || {})) {
       const collection_config = config.collections[key] || {};
+      // Explicit re-imports can bypass normalize_opts().
+      if (is_legacy_component_collection(key, collection_config)) continue;
       const _class = collection_config.class;
       const existing_collection = this[key];
       // Repeated initialization must not merge class defaults into live settings again.
@@ -267,14 +270,19 @@ export class SmartEnv {
 
   /**
    * Renders a named component using an optional scope and options.
-   * @deprecated use env.smart_components.render instead (2025-10-11)
+   * Also exposed as env.smart_components.render_component before initialization.
    * @param {string} component_key
    * @param {Object} scope
    * @param {Object} [opts]
-   * @returns {Promise<HTMLElement>}
+   * @returns {Promise<HTMLElement|DocumentFragment>}
    */
   async render_component(component_key, scope, opts = {}) {
-    return this.smart_components.render_component(component_key, scope, opts);
+    const components = this.config.components;
+    const render = scoped_render(components, scope?.key, component_key)
+      ?? component_render(components, component_key)
+      ?? component_render(component_group(components, 'global'), component_key);
+    if (!render) throw new Error(`SmartComponents: no component found for key ${component_key}`);
+    return render.call(this.smart_view, scope, opts);
   }
 
   /**
@@ -401,11 +409,8 @@ export class SmartEnv {
     await this.smart_sources.init_fs();
   }
 
-  // DEPRECATED
-
   /**
-   * Lazily instantiate the module 'smart_view'.
-   * @deprecated use env.smart_components instead (2025-09-30)
+   * Lazily share one SmartView across this environment's renderers.
    * @returns {object}
    */
   get smart_view() {
@@ -452,6 +457,34 @@ export class SmartEnv {
   get plugin() {
     return this.main;
   }
+}
+
+function component_render(components, key) {
+  if (!components || !Object.hasOwn(components, key)) return;
+  const entry = components[key];
+  if (typeof entry === 'function') return entry;
+  if (entry && Object.hasOwn(entry, 'render') && typeof entry.render === 'function') return entry.render;
+}
+
+// Resolve each key independently. A literal "Note.md" may supply only some renderers.
+function scoped_render(components, scope_key, key) {
+  if (!components || typeof scope_key !== 'string' || !scope_key) return;
+  const literal = component_render(component_group(components, scope_key), key);
+  if (literal || !scope_key.includes('.')) return literal;
+  for (const part of scope_key.split('.')) {
+    components = component_group(components, part);
+    if (!components) return;
+  }
+  return component_render(components, key);
+}
+
+function component_group(components, key) {
+  if (!components || !Object.hasOwn(components, key)) return;
+  const group = components[key];
+  if (!group || typeof group !== 'object') return;
+  // Never enter a renderer's metadata. A group can itself contain a descriptor named "render".
+  if (!Object.hasOwn(group, 'render')) return group;
+  if (typeof group.render === 'object' && component_render(group, 'render')) return group;
 }
 
 // Standalone callers can supply a plain settings object.

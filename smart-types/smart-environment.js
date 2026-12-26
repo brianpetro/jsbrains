@@ -168,7 +168,7 @@ export const SmartEnvModalConfig = {};
  * @property {Object.<string, import('./smart-environment.js').SmartEnvCollectionDefinition>} [collections] - Collection registry.
  * @property {Object.<string, import('./smart-environment.js').SmartEnvModuleDefinition>} [modules] - Module registry.
  * @property {Object.<string, import('./smart-environment.js').SmartEnvItemDefinition>} [items] - Canonical item registry.
- * @property {Object.<string, (import('./smart-components.js').SmartEnvComponentConfig|import('./smart-components.js').SmartEnvComponentMap)>} [components] - Flat component registry or legacy scoped component map.
+ * @property {Object.<string, (SmartEnvCallable|import('./smart-components.js').SmartEnvComponentConfig|import('./smart-components.js').SmartEnvComponentMap)>} [components] - Flat component registry or legacy scoped component map.
  * @property {Object.<string, (import('./smart-environment.js').SmartEnvActionConfig|import('./smart-environment.js').SmartEnvActionMap)>} [actions] - Flat action registry or legacy scoped action map.
  * @property {Object.<string, import('./smart-environment.js').SmartEnvModalConfig>} [modals] - Optional modal registry.
  * @property {Object.<string, unknown>} [default_settings] - Default runtime settings values.
@@ -180,6 +180,8 @@ export const SmartEnvConfig = {};
  * @property {unknown} settings - Runtime settings store, narrowed by the environment extension type.
  * @property {unknown} events - Runtime event bus, narrowed by the environment extension type.
  * @property {import('./smart-environment.js').SmartEnvConfig} config - Current Smart Environment configuration.
+ * @property {import('./smart-components.js').SmartComponents} smart_components - Renderer available before collection initialization.
+ * @property {import('./smart-components.js').SmartComponents['render_component']} render_component - Render a configured component using the shared SmartView.
  * @property {symbol|null} [config_revision] - Published snapshot identity, null when invalidated.
  * @property {() => void} [invalidate_config] - Rebuild on the next read after in-place input changes.
  * @property {string} state - Current environment lifecycle state.

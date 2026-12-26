@@ -19,6 +19,16 @@ Exports from `index.js`:
 | `load_collections(collections)` | Processes load queues for collections. |
 | `render_component(key, scope, opts)` | Renders a UI component via SmartView. |
 
+### Component rendering
+
+Both `env.render_component(key, scope, opts)` and `env.smart_components.render_component(key, scope, opts)` return a Promise. The latter can be passed as a callback. Rendering is available before collection initialization. Callers still wait for any data a component needs.
+
+Export a named `render(scope, opts = {})`. The loader emits a flat record with the renderer and its display and settings metadata. Components normally inherit the builder version. When an override needs an explicit version, export one stable `version` string such as `'1.2.5'` on the module. Existing config merge rules select the implementation. Legacy numeric versions and function shorthand remain supported.
+
+Each call looks up the requested component in `env.config.components`. Try the literal scope key, the corresponding dotted path, the flat key and finally the explicit `global` namespace. A literal scope can override just one component. Missing keys reject. The selected renderer receives the environment's shared SmartView as `this` and owns its own post-processing. The caller mounts the result.
+
+Standalone `invalidate_config()` clears the config and cached SmartView. The next render uses the updated module. Obsidian allows the same refresh before registration closes. It then retains the complete session configuration, including renderers, modules and action definitions. A plugin can unload and remove its aliases and native controls. Consumers that need a running plugin must check its current registration. Rendering requires no collection, storage or migration.
+
 ## Data Flow
 
 ### Standalone ownership and loading

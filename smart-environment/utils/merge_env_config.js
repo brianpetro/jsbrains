@@ -99,11 +99,11 @@ export function merge_env_config (target, incoming) {
 
       for (const [comp_key, comp_def] of Object.entries(value)) {
         if (!target[key][comp_key]) {
-          // if comp_def is a class then wrap in {class: comp_def} and preserve version if defined on the class itself
+          // Preserve shorthand renderers when configs are composed before normalization.
           if (typeof comp_def === 'function') {
             const comp_version = get_config_record_version(comp_def);
             target[key][comp_key] = {
-              class: comp_def,
+              ...(key === 'components' ? { ...comp_def, render: comp_def } : { class: comp_def }),
               ...(comp_version !== undefined ? { version: comp_version } : {})
             };
             set_config_record_env_version(target[key][comp_key], NEW_VER);
