@@ -1,10 +1,15 @@
 /**
- * @typedef {Object.<string, unknown>} JsonSchemaObject
- * @property {string} [type] - JSON schema value type.
- * @property {Object.<string, JsonSchemaObject|Object.<string, unknown>>} [properties] - Object properties keyed by parameter name.
- * @property {string[]} [required] - Required property names.
- * @property {string} [description] - Human-readable schema description.
- * @property {unknown} [default] - Default value.
+ * Schema type names can include a nullable alternative. Each named property
+ * has its own schema, description and default. Additional keywords are allowed.
+ *
+ * @typedef {{
+ *   type?: string|string[],
+ *   properties?: Object.<string, JsonSchemaObject>,
+ *   required?: string[],
+ *   description?: string,
+ *   default?: unknown,
+ *   [keyword: string]: unknown
+ * }} JsonSchemaObject
  */
 export const JsonSchemaObject = {};
 
@@ -93,26 +98,30 @@ export const SmartActionToolRequestProjectionContext = {};
 export const SmartActionToolProjectedRequest = {};
 
 /**
+ * @template {object} [TRequest=Object.<string, unknown>]
  * @callback SmartActionToolProjectRequest
- * @param {Object.<string, unknown>} request - Validated public tool request.
+ * @param {TRequest} request - Validated public tool request.
  * @param {SmartActionToolRequestProjectionContext} context - Tool request projection context.
  * @returns {Promise<SmartActionToolProjectedRequest>|SmartActionToolProjectedRequest} Natural invocation inputs.
  */
 export const SmartActionToolProjectRequest = function () {};
 
 /**
+ * @template {object} [TRequest=Object.<string, unknown>]
  * @typedef {Object} SmartActionToolProjectionContext
  * @property {import('./smart-environment.js').SmartEnv} env - Active Smart Environment.
  * @property {object} scope - Resolved natural action scope.
- * @property {Object.<string, unknown>} request - Validated public tool request.
+ * @property {TRequest} request - Validated public tool request.
  * @property {Object.<string, unknown>} params - Validated natural action params.
  */
 export const SmartActionToolProjectionContext = {};
 
 /**
+ * @template {object} [TRequest=Object.<string, unknown>]
+ * @template [TRawResult=unknown]
  * @callback SmartActionToolProjectResult
- * @param {unknown} raw_result - Natural result returned by the action.
- * @param {SmartActionToolProjectionContext} context - Tool invocation context.
+ * @param {TRawResult} raw_result - Natural result returned by the action.
+ * @param {SmartActionToolProjectionContext<TRequest>} context - Tool invocation context.
  * @returns {Promise<unknown>|unknown} JSON-safe public tool result.
  */
 export const SmartActionToolProjectResult = function () {};
@@ -126,15 +135,17 @@ export const SmartActionToolProjectResult = function () {};
 export const SmartActionCliDescriptor = {};
 
 /**
+ * @template {object} [TRequest=Object.<string, unknown>]
+ * @template [TRawResult=unknown]
  * @typedef {Object} SmartActionToolDescriptor
  * @property {string} name - Stable public tool name.
  * @property {string} [description] - Model-facing guidance for selecting and correctly using this public tool.
  * @property {SmartActionToolWhen} [when] - Optional capability predicate.
  * @property {SmartActionCliDescriptor} [cli] - Optional CLI-specific command metadata.
  * @property {SmartActionToolEffects} [effects] - Optional public effect hints.
- * @property {SmartActionToolProjectRequest} [project_request] - Optional public-to-natural request projection.
+ * @property {SmartActionToolProjectRequest<TRequest>} [project_request] - Optional public-to-natural request projection.
  * @property {JsonSchemaObject} [input_schema] - Optional public-request schema; valid only when project_request is present.
- * @property {SmartActionToolProjectResult} [project_result] - Optional natural-to-public result projection.
+ * @property {SmartActionToolProjectResult<TRequest, TRawResult>} [project_result] - Optional natural-to-public result projection.
  * @property {JsonSchemaObject} [output_schema] - Optional projected-result schema; valid only when project_result is present.
  */
 export const SmartActionToolDescriptor = {};
@@ -175,17 +186,27 @@ export const SmartActionPreProcess = function () {};
 export const SmartActionPostProcess = function () {};
 
 /**
- * @typedef {Object.<string, unknown>} SmartActionModule
- * @property {SmartActionHandler} [default] - Default callable export for the action.
- * @property {string} [description] - Human-readable action description.
- * @property {string} [instruction] - Instruction text used when presenting the action to a model.
- * @property {JsonSchemaObject} [input_schema] - Input schema for natural action parameters.
- * @property {JsonSchemaObject|null} [output_schema] - Optional direct action-result schema; null clears an inherited schema.
- * @property {import('./smart-environment.js').SettingsConfig} [settings_config] - Action settings schema.
- * @property {OpenApiSpec} [openapi] - OpenAPI spec used to derive tool parameters.
- * @property {SmartActionToolDescriptor|SmartActionToolDefinition|false|null} [tool] - Canonical or legacy tool definition.
- * @property {Object.<string, SmartActionPreProcess>} [pre_processes] - Parameter pre-processors.
- * @property {Object.<string, SmartActionPostProcess>} [post_processes] - Result post-processors.
+ * Raw action exports, before the loader builds a configured action entry.
+ * The optional default handler receives natural parameters from pre-processors.
+ * Post-processors receive the parameters and result. A null output schema clears
+ * an inherited schema. Tools may use a canonical or legacy definition, or be
+ * disabled. Named exports can also provide action-specific metadata.
+ *
+ * @template {object} [TRequest=Object.<string, unknown>]
+ * @template [TRawResult=unknown]
+ * @typedef {{
+ *   default?: SmartActionHandler,
+ *   description?: string,
+ *   instruction?: string,
+ *   input_schema?: JsonSchemaObject,
+ *   output_schema?: JsonSchemaObject|null,
+ *   settings_config?: import('./smart-environment.js').SettingsConfig,
+ *   openapi?: OpenApiSpec,
+ *   tool?: SmartActionToolDescriptor<TRequest, TRawResult>|SmartActionToolDefinition|false|null,
+ *   pre_processes?: Object.<string, SmartActionPreProcess>,
+ *   post_processes?: Object.<string, SmartActionPostProcess>,
+ *   [export_name: string]: unknown
+ * }} SmartActionModule
  */
 export const SmartActionModule = {};
 
@@ -211,7 +232,7 @@ export const SmartActionAdapterMap = {};
 
 /**
  * @typedef {Object} SmartActionsOptions
- * @property {Object.<string, SmartActionModule>} [default_actions] - Built-in action modules keyed by action key.
+ * @property {Object.<string, SmartActionModule<never, never>>} [default_actions] - Mixed modules keyed by action. Resolve the tool's input and result types before invoking its projectors.
  * @property {SmartActionAdapterMap} [action_adapters] - Action adapter classes keyed by source type.
  */
 export const SmartActionsOptions = {};

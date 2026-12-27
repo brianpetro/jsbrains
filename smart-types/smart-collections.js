@@ -1,7 +1,12 @@
 /**
- * @typedef {Object.<string, unknown>} CollectionItemData
- * @property {string} [key] - Stable item key within its collection.
- * @property {string} [class_name] - Runtime item class name used for persistence compatibility.
+ * Persisted domain fields may arrive before the item has a stable key.
+ * The runtime fills in class_name for persistence compatibility.
+ *
+ * @typedef {{
+ *   key?: string,
+ *   class_name?: string,
+ *   [field: string]: unknown
+ * }} CollectionItemData
  */
 export const CollectionItemData = {};
 
@@ -77,7 +82,7 @@ export const CollectionEventPayload = {};
 
 /**
  * @callback CollectionEventCallback
- * @param {CollectionEventPayload & Object.<string, unknown>} payload - Event payload.
+ * @param {import('./smart-events.js').SmartEventPayload & Object.<string, unknown>} payload - The environment bus can deliver any notification level.
  * @returns {void}
  */
 export const CollectionEventCallback = function () {};
@@ -175,16 +180,29 @@ export const FileSystemAdapter = {};
 export const FileSystem = {};
 
 /**
- * @typedef {Object.<string, unknown>} CollectionEnv
- * @property {(target: Object) => void} create_env_getter - Defines an env getter on the target object.
- * @property {import('./smart-environment.js').SmartEnvConfig} [config] - Merged Smart Environment config.
- * @property {Object.<string, unknown>} [opts] - Runtime environment options.
- * @property {Object.<string, unknown>} [settings] - Runtime settings store.
- * @property {Object.<string, unknown>} [collections] - Collection load-state registry.
- * @property {import('./smart-events.js').SmartEvents<CollectionEventPayload & Object.<string, unknown>>} [events] - Event bus.
- * @property {FileSystem} [data_fs] - Data filesystem adapter.
- * @property {(module_key: string) => unknown} [init_module] - Lazy module initializer.
- * @property {{save?: () => Promise<void>|void, apply_defaults?: (defaults: Object, group_key?: string) => void, init_group?: (group_key: string, initialize: (group: Object) => void) => void}} [smart_settings] - Settings module.
+ * Collection and item constructors install an env getter before services load.
+ * The merged config, runtime options, settings store, collection load states,
+ * event bus, data filesystem, lazy module initializer and settings module
+ * depend on the environment's lifecycle. Collections can add their own keys.
+ *
+ * @typedef {{
+ *   create_env_getter: import('./smart-environment.js').SmartEnvCore['create_env_getter'],
+ *   config?: import('./smart-environment.js').SmartEnvConfig,
+ *   opts?: import('./smart-environment.js').SmartEnvConfig & Object.<string, unknown>,
+ *   settings?: Object.<string, unknown>,
+ *   collections?: import('./smart-environment.js').SmartEnvCore['collections'],
+ *   events?: import('./smart-events.js').SmartEvents<
+ *     import('./smart-events.js').SmartEventPayload & Object.<string, unknown>
+ *   >,
+ *   data_fs?: FileSystem,
+ *   init_module?: (module_key: string, opts?: object) => unknown,
+ *   smart_settings?: {
+ *     save?: () => Promise<void>|void,
+ *     apply_defaults?: (defaults: object, group_key?: string) => void,
+ *     init_group?: (group_key: string, initialize: (group: object) => void) => void
+ *   },
+ *   [key: string]: unknown
+ * }} CollectionEnv
  */
 export const CollectionEnv = {};
 

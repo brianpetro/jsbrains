@@ -274,14 +274,19 @@ export const ConnectionsListData = {};
 export const ConnectionsAction = function () {};
 
 /**
- * @typedef {Object.<string, ConnectionsAction>} ConnectionsActions
- * @property {ConnectionsAction} [connections_list_pre_process]
- * @property {ConnectionsAction} [connections_list_refresh]
- * @property {ConnectionsAction} [connections_list_toggle_expanded]
- * @property {ConnectionsAction} [connections_list_send_to_context]
- * @property {ConnectionsAction} [connections_list_copy_as_links]
- * @property {ConnectionsAction} [connections_list_open_settings]
- * @property {ConnectionsAction} [connections_list_open_help]
+ * Bound actions exposed by the Connections scope. Registration is optional
+ * for both the known names and extensions supplied by other plugins.
+ *
+ * @typedef {{
+ *   connections_list_pre_process?: ConnectionsAction,
+ *   connections_list_refresh?: ConnectionsAction,
+ *   connections_list_toggle_expanded?: ConnectionsAction,
+ *   connections_list_send_to_context?: ConnectionsAction,
+ *   connections_list_copy_as_links?: ConnectionsAction,
+ *   connections_list_open_settings?: ConnectionsAction,
+ *   connections_list_open_help?: ConnectionsAction,
+ *   [action_key: string]: ConnectionsAction|undefined
+ * }} ConnectionsActions
  */
 export const ConnectionsActions = {};
 
