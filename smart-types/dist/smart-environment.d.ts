@@ -52,7 +52,7 @@ export type SettingConfig = {
     /**
      * - Supported setting control type.
      */
-    type: "button" | "button_with_confirm" | "toggle" | "text" | "string" | "password" | "number" | "dropdown" | "textarea" | "textarea_array" | "slider" | "heading" | "html" | "folder" | "file" | "text-file" | "remove" | "json" | "array" | string;
+    type: "button" | "button_with_confirm" | "toggle" | "text" | "string" | "password" | "secret" | "number" | "dropdown" | "textarea" | "textarea_array" | "slider" | "heading" | "html" | "folder" | "file" | "text-file" | "remove" | "json" | "array" | string;
     /**
      * - Optional settings group heading.
      */
@@ -110,10 +110,6 @@ export type SettingConfig = {
      */
     hidden?: boolean;
     /**
-     * - Whether the setting should be stored through a secrets mechanism.
-     */
-    secret?: boolean;
-    /**
      * - Whether the setting triggers a scope re-render when changed.
      */
     is_scope?: boolean;
@@ -158,7 +154,7 @@ export type SettingConfig = {
  * @typedef {Object} SettingConfig
  * @property {string} [name] - Display name for the setting.
  * @property {string} [description] - Description shown below the name.
- * @property {'button'|'button_with_confirm'|'toggle'|'text'|'string'|'password'|'number'|'dropdown'|'textarea'|'textarea_array'|'slider'|'heading'|'html'|'folder'|'file'|'text-file'|'remove'|'json'|'array'|string} type - Supported setting control type.
+ * @property {'button'|'button_with_confirm'|'toggle'|'text'|'string'|'password'|'secret'|'number'|'dropdown'|'textarea'|'textarea_array'|'slider'|'heading'|'html'|'folder'|'file'|'text-file'|'remove'|'json'|'array'|string} type - Supported setting control type.
  * @property {string} [group] - Optional settings group heading.
  * @property {string} [label] - Optional control label override.
  * @property {string} [tooltip] - Optional tooltip text.
@@ -173,7 +169,6 @@ export type SettingConfig = {
  * @property {boolean} [required] - Whether the control is required.
  * @property {boolean} [disabled] - Whether the control should be disabled.
  * @property {boolean} [hidden] - Whether the control should be hidden.
- * @property {boolean} [secret] - Whether the setting should be stored through a secrets mechanism.
  * @property {boolean} [is_scope] - Whether the setting triggers a scope re-render when changed.
  * @property {Array<import('./smart-environment.js').DropdownOption>} [options] - Static dropdown options.
  * @property {string} [option_1] - Deprecated pipe-delimited dropdown option.
@@ -487,8 +482,8 @@ export type SmartEnvConfig = {
      * - Flat component registry or legacy scoped component map.
      */
     components?: {
-        [x: string]: import("./smart-components.js").SmartEnvComponentConfig | {
-            [x: string]: import("./smart-components.js").SmartEnvComponentConfig;
+        [x: string]: import("./smart-components.js").SmartEnvComponentConfig | SmartEnvCallable | {
+            [x: string]: import("./smart-components.js").SmartEnvComponentConfig | SmartEnvCallable;
         };
     };
     /**
@@ -511,10 +506,6 @@ export type SmartEnvConfig = {
     default_settings?: {
         [x: string]: unknown;
     };
-    /**
-     * - Delay before Smart Environment auto-load begins.
-     */
-    env_start_wait_time?: number;
 };
 /**
  * @typedef {Object} SmartEnvConfig
@@ -524,11 +515,10 @@ export type SmartEnvConfig = {
  * @property {Object.<string, import('./smart-environment.js').SmartEnvCollectionDefinition>} [collections] - Collection registry.
  * @property {Object.<string, import('./smart-environment.js').SmartEnvModuleDefinition>} [modules] - Module registry.
  * @property {Object.<string, import('./smart-environment.js').SmartEnvItemDefinition>} [items] - Canonical item registry.
- * @property {Object.<string, (import('./smart-components.js').SmartEnvComponentConfig|import('./smart-components.js').SmartEnvComponentMap)>} [components] - Flat component registry or legacy scoped component map.
+ * @property {Object.<string, (SmartEnvCallable|import('./smart-components.js').SmartEnvComponentConfig|import('./smart-components.js').SmartEnvComponentMap)>} [components] - Flat component registry or legacy scoped component map.
  * @property {Object.<string, (import('./smart-environment.js').SmartEnvActionConfig|import('./smart-environment.js').SmartEnvActionMap)>} [actions] - Flat action registry or legacy scoped action map.
  * @property {Object.<string, import('./smart-environment.js').SmartEnvModalConfig>} [modals] - Optional modal registry.
  * @property {Object.<string, unknown>} [default_settings] - Default runtime settings values.
- * @property {number} [env_start_wait_time] - Delay before Smart Environment auto-load begins.
  */
 export const SmartEnvConfig: {};
 export type SmartEnvCore = {
@@ -541,13 +531,33 @@ export type SmartEnvCore = {
      */
     events: unknown;
     /**
-     * - Merged Smart Environment configuration.
+     * - Current Smart Environment configuration.
      */
     config: import("./smart-environment.js").SmartEnvConfig;
+    /**
+     * - Renderer available before collection initialization.
+     */
+    smart_components: import("./smart-components.js").SmartComponents;
+    /**
+     * - Render a configured component using the shared SmartView.
+     */
+    render_component: import("./smart-components.js").SmartComponents["render_component"];
+    /**
+     * - Published snapshot identity, null when invalidated.
+     */
+    config_revision?: symbol | null;
+    /**
+     * - Rebuild on the next read after in-place input changes.
+     */
+    invalidate_config?: () => void;
     /**
      * - Current environment lifecycle state.
      */
     state: string;
+    /**
+     * - Start loading or join the existing load.
+     */
+    load: () => Promise<SmartEnvCore>;
     /**
      * - Collection load-state registry.
      */
@@ -565,20 +575,25 @@ export type SmartEnvCore = {
      */
     create_env_getter: (target: object) => void;
     /**
-     * - Unregisters a main from the shared environment.
+     * - The current application or host owner.
      */
-    unload_main?: (main: object) => void;
+    main?: object;
 };
 /**
  * @typedef {Object} SmartEnvCore
  * @property {unknown} settings - Runtime settings store, narrowed by the environment extension type.
  * @property {unknown} events - Runtime event bus, narrowed by the environment extension type.
- * @property {import('./smart-environment.js').SmartEnvConfig} config - Merged Smart Environment configuration.
+ * @property {import('./smart-environment.js').SmartEnvConfig} config - Current Smart Environment configuration.
+ * @property {import('./smart-components.js').SmartComponents} smart_components - Renderer available before collection initialization.
+ * @property {import('./smart-components.js').SmartComponents['render_component']} render_component - Render a configured component using the shared SmartView.
+ * @property {symbol|null} [config_revision] - Published snapshot identity, null when invalidated.
+ * @property {() => void} [invalidate_config] - Rebuild on the next read after in-place input changes.
  * @property {string} state - Current environment lifecycle state.
+ * @property {() => Promise<SmartEnvCore>} load - Start loading or join the existing load.
  * @property {Object.<string, string|null>} collections - Collection load-state registry.
  * @property {Object.<string, unknown>} [opts] - Normalized runtime environment options.
  * @property {(target: object) => void} create_env_getter - Defines an environment getter on a target object.
- * @property {(main: object) => void} [unload_main] - Unregisters a main from the shared environment.
+ * @property {object} [main] - The current application or host owner.
  */
 export const SmartEnvCore: {};
 /**

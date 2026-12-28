@@ -66,8 +66,12 @@ export type ConnectionsListSettings = {
     footer_connections?: boolean;
     embed_blocks?: boolean;
     components?: ConnectionsComponentSettingsMap;
+    include_filter?: string;
+    exclude_filter?: string;
+    exclude_inlinks?: boolean;
+    exclude_outlinks?: boolean;
     actions?: {
-        [x: string]: string;
+        [x: string]: any;
     };
 };
 /**
@@ -89,7 +93,11 @@ export type ConnectionsListSettings = {
  * @property {boolean} [footer_connections]
  * @property {boolean} [embed_blocks]
  * @property {ConnectionsComponentSettingsMap} [components]
- * @property {Object.<string, string>} [actions]
+ * @property {string} [include_filter]
+ * @property {string} [exclude_filter]
+ * @property {boolean} [exclude_inlinks]
+ * @property {boolean} [exclude_outlinks]
+ * @property {Object.<string, Object>} [actions]
  */
 export const ConnectionsListSettings: {};
 export type LegacyConnectionsSettings = {
@@ -143,11 +151,12 @@ export type ConnectionsFilterOverrides = {
  * @property {import('./smart-entities.js').FrontmatterFilter} [frontmatter]
  */
 export const ConnectionsFilterOverrides: {};
-export type ConnectionsFilter = Omit<import("./smart-collections.js").CollectionFilterOptions, keyof ConnectionsFilterOverrides> & ConnectionsFilterOverrides;
+export type ConnectionsFilter = Omit<import("./smart-collections.js").CollectionFilterOptions, keyof ConnectionsFilterOverrides | "exclude_key" | "exclude_key_starts_with" | "exclude_key_includes" | "exclude_key_ends_with" | "first_n"> & ConnectionsFilterOverrides;
 /**
  * @typedef {Omit<
  *   import('./smart-collections.js').CollectionFilterOptions,
- *   keyof ConnectionsFilterOverrides
+ *   keyof ConnectionsFilterOverrides | 'exclude_key' | 'exclude_key_starts_with'
+ *   | 'exclude_key_includes' | 'exclude_key_ends_with' | 'first_n'
  * > & ConnectionsFilterOverrides} ConnectionsFilter
  */
 export const ConnectionsFilter: {};
@@ -155,24 +164,26 @@ export type ConnectionsQueryParamsOverrides = {
     limit?: number;
     results_collection_key?: ConnectionsCollectionKey;
     score_algo_key?: string;
+    score_settings?: any;
+    connections_post_process?: string;
+    exclude_inlinks?: boolean;
+    exclude_outlinks?: boolean;
+    exclude_frontmatter_blocks?: boolean;
+    rank_query?: string;
     filter?: ConnectionsFilter;
-    to_item?: ConnectionItem;
-    hidden?: ConnectionItem[];
-    hidden_keys?: string[];
-    pinned?: ConnectionItem[];
-    pinned_keys?: string[];
 };
 /**
  * @typedef {Object} ConnectionsQueryParamsOverrides
  * @property {number} [limit]
  * @property {ConnectionsCollectionKey} [results_collection_key]
  * @property {string} [score_algo_key]
+ * @property {Object} [score_settings]
+ * @property {string} [connections_post_process]
+ * @property {boolean} [exclude_inlinks]
+ * @property {boolean} [exclude_outlinks]
+ * @property {boolean} [exclude_frontmatter_blocks]
+ * @property {string} [rank_query]
  * @property {ConnectionsFilter} [filter]
- * @property {ConnectionItem} [to_item]
- * @property {ConnectionItem[]} [hidden]
- * @property {string[]} [hidden_keys]
- * @property {ConnectionItem[]} [pinned]
- * @property {string[]} [pinned_keys]
  */
 export const ConnectionsQueryParamsOverrides: {};
 export type ConnectionsQueryParams = Omit<import("./smart-collections.js").CollectionScoreParams<ConnectionsFilter>, keyof ConnectionsQueryParamsOverrides> & ConnectionsQueryParamsOverrides;
@@ -183,26 +194,77 @@ export type ConnectionsQueryParams = Omit<import("./smart-collections.js").Colle
  * > & ConnectionsQueryParamsOverrides} ConnectionsQueryParams
  */
 export const ConnectionsQueryParams: {};
+/**
+ * Sparse caller overrides; saved settings are resolved during preprocessing.
+ */
+export type ConnectionsRequestParams = ConnectionsQueryParams;
+/** Sparse caller overrides; saved settings are resolved during preprocessing.
+ * @typedef {ConnectionsQueryParams} ConnectionsRequestParams
+ */
+export const ConnectionsRequestParams: {};
+export type ConnectionsPreparedParams = ConnectionsQueryParams & {
+    limit: number;
+    results_collection_key: ConnectionsCollectionKey;
+    score_algo_key: string;
+    score_settings: any;
+    filter: ConnectionsFilter;
+    to_item: ConnectionItem;
+    hidden: ConnectionItem[];
+    pinned: ConnectionItem[];
+};
+/**
+ * @typedef {ConnectionsQueryParams & {
+ *   limit: number,
+ *   results_collection_key: ConnectionsCollectionKey,
+ *   score_algo_key: string,
+ *   score_settings: Object,
+ *   filter: ConnectionsFilter,
+ *   to_item: ConnectionItem,
+ *   hidden: ConnectionItem[],
+ *   pinned: ConnectionItem[]
+ * }} ConnectionsPreparedParams
+ */
+export const ConnectionsPreparedParams: {};
+/**
+ * Direct scoring also accepts partial context and a precomputed similarity.
+ */
+export type ConnectionsScoreParams = Partial<ConnectionsPreparedParams> & {
+    to_item_similarity?: number;
+};
+/** Direct scoring also accepts partial context and a precomputed similarity.
+ * @typedef {Partial<ConnectionsPreparedParams> & {to_item_similarity?: number}} ConnectionsScoreParams
+ */
+export const ConnectionsScoreParams: {};
+/**
+ * Target-local user feedback; pinned takes precedence over hidden.
+ */
+export type ConnectionFeedback = {
+    state: "default" | "pinned" | "hidden";
+};
+/**
+ * Target-local user feedback; pinned takes precedence over hidden.
+ * @typedef {Object} ConnectionFeedback
+ * @property {'default'|'pinned'|'hidden'} state
+ */
+export const ConnectionFeedback: {};
 export type ConnectionResultOverrides = {
+    feedback: ConnectionFeedback;
     item: ConnectionItem;
     score?: number | null;
     score_display?: number | string | null;
     og_score?: number | null;
     error?: string;
     connections_list?: ConnectionsListScope;
-    is_hidden?: boolean;
-    prefixed_key?: string;
 };
 /**
  * @typedef {Object} ConnectionResultOverrides
+ * @property {ConnectionFeedback} feedback
  * @property {ConnectionItem} item
  * @property {number|null} [score]
  * @property {number|string|null} [score_display]
  * @property {number|null} [og_score]
  * @property {string} [error]
  * @property {ConnectionsListScope} [connections_list]
- * @property {boolean} [is_hidden]
- * @property {string} [prefixed_key]
  */
 export const ConnectionResultOverrides: {};
 export type ConnectionResult = Omit<import("./smart-collections.js").CollectionScoreResult<unknown, ConnectionsItemData, number | null>, keyof ConnectionResultOverrides> & ConnectionResultOverrides;
@@ -213,7 +275,7 @@ export type ConnectionResult = Omit<import("./smart-collections.js").CollectionS
  * > & ConnectionResultOverrides} ConnectionResult
  */
 export const ConnectionResult: {};
-export type ConnectionScoreFunction = (params?: ConnectionsQueryParams) => Partial<ConnectionResult> | null | undefined;
+export type ConnectionScoreFunction = (params?: ConnectionsScoreParams) => Partial<ConnectionResult> | null | undefined;
 export function ConnectionScoreFunction(): void;
 export type ConnectionItemOverrides = {
     collection_key: ConnectionsCollectionKey;
@@ -232,7 +294,7 @@ export type ConnectionItemOverrides = {
     is_media?: boolean;
     should_embed?: boolean;
     score?: ConnectionScoreFunction;
-    filter_and_score: (params?: ConnectionsQueryParams) => ConnectionResult | null | undefined;
+    filter_and_score: (params?: ConnectionsScoreParams) => ConnectionResult | null | undefined;
     read: () => Promise<string>;
     queue_import: () => void;
 };
@@ -254,7 +316,7 @@ export type ConnectionItemOverrides = {
  * @property {boolean} [is_media]
  * @property {boolean} [should_embed]
  * @property {ConnectionScoreFunction} [score]
- * @property {(params?: ConnectionsQueryParams) => ConnectionResult|null|undefined} filter_and_score
+ * @property {(params?: ConnectionsScoreParams) => ConnectionResult|null|undefined} filter_and_score
  * @property {() => Promise<string>} read
  * @property {() => void} queue_import
  */
@@ -346,18 +408,34 @@ export type ConnectionsListData = {
 export const ConnectionsListData: {};
 export type ConnectionsAction = (...args: unknown[]) => unknown | Promise<unknown>;
 export function ConnectionsAction(): void;
+/**
+ * Bound actions exposed by the Connections scope. Registration is optional
+ * for both the known names and extensions supplied by other plugins.
+ */
 export type ConnectionsActions = {
-    [x: string]: ConnectionsAction;
+    connections_list_pre_process?: ConnectionsAction;
+    connections_list_refresh?: ConnectionsAction;
+    connections_list_toggle_expanded?: ConnectionsAction;
+    connections_list_send_to_context?: ConnectionsAction;
+    connections_list_copy_as_links?: ConnectionsAction;
+    connections_list_open_settings?: ConnectionsAction;
+    connections_list_open_help?: ConnectionsAction;
+    [action_key: string]: ConnectionsAction | undefined;
 };
 /**
- * @typedef {Object.<string, ConnectionsAction>} ConnectionsActions
- * @property {ConnectionsAction} [connections_list_pre_process]
- * @property {ConnectionsAction} [connections_list_refresh]
- * @property {ConnectionsAction} [connections_list_toggle_expanded]
- * @property {ConnectionsAction} [connections_list_send_to_context]
- * @property {ConnectionsAction} [connections_list_copy_as_links]
- * @property {ConnectionsAction} [connections_list_open_settings]
- * @property {ConnectionsAction} [connections_list_open_help]
+ * Bound actions exposed by the Connections scope. Registration is optional
+ * for both the known names and extensions supplied by other plugins.
+ *
+ * @typedef {{
+ *   connections_list_pre_process?: ConnectionsAction,
+ *   connections_list_refresh?: ConnectionsAction,
+ *   connections_list_toggle_expanded?: ConnectionsAction,
+ *   connections_list_send_to_context?: ConnectionsAction,
+ *   connections_list_copy_as_links?: ConnectionsAction,
+ *   connections_list_open_settings?: ConnectionsAction,
+ *   connections_list_open_help?: ConnectionsAction,
+ *   [action_key: string]: ConnectionsAction|undefined
+ * }} ConnectionsActions
  */
 export const ConnectionsActions: {};
 export type ConnectionsListScopeOverrides = {
@@ -369,11 +447,21 @@ export type ConnectionsListScopeOverrides = {
     actions: ConnectionsActions;
     results: ConnectionResult[];
     _results_promise?: Promise<ConnectionResult[]> | null;
-    get_results: (params?: ConnectionsQueryParams | ConnectionsComponentOptions) => Promise<ConnectionResult[]>;
+    /**
+     * - Prepared context retained per raw result snapshot.
+     */
+    _result_params: WeakMap<ConnectionResult[], ConnectionsPreparedParams>;
+    get_results: (params?: ConnectionsQueryParams) => Promise<ConnectionResult[]>;
+    get_feedback_items: (params: ConnectionsPreparedParams, options: {
+        states: Array<"pinned" | "hidden">;
+    }) => Array<{
+        item: ConnectionItem;
+        feedback: ConnectionFeedback;
+    }>;
+    is_candidate_eligible: (item: ConnectionItem, params?: Partial<ConnectionsPreparedParams>) => boolean;
     _get_results?: (params?: ConnectionsQueryParams) => Promise<ConnectionResult[]>;
-    filter_and_score?: (params?: ConnectionsQueryParams) => ConnectionResult[];
-    post_process?: (results: ConnectionResult[], params?: ConnectionsQueryParams) => Promise<ConnectionResult[]>;
-    pre_process?: (params: ConnectionsQueryParams) => Promise<void> | void;
+    filter_and_score?: (params?: ConnectionsPreparedParams) => ConnectionResult[];
+    post_process?: (results: ConnectionResult[], params?: ConnectionsPreparedParams) => Promise<ConnectionResult[]>;
     connections_list_component_key: string;
 };
 /**
@@ -386,11 +474,13 @@ export type ConnectionsListScopeOverrides = {
  * @property {ConnectionsActions} actions
  * @property {ConnectionResult[]} results
  * @property {Promise<ConnectionResult[]>|null} [_results_promise]
- * @property {(params?: ConnectionsQueryParams|ConnectionsComponentOptions) => Promise<ConnectionResult[]>} get_results
+ * @property {WeakMap<ConnectionResult[], ConnectionsPreparedParams>} _result_params - Prepared context retained per raw result snapshot.
+ * @property {(params?: ConnectionsQueryParams) => Promise<ConnectionResult[]>} get_results
+ * @property {(params: ConnectionsPreparedParams, options: {states: Array<'pinned'|'hidden'>}) => Array<{item: ConnectionItem, feedback: ConnectionFeedback}>} get_feedback_items
+ * @property {(item: ConnectionItem, params?: Partial<ConnectionsPreparedParams>) => boolean} is_candidate_eligible
  * @property {(params?: ConnectionsQueryParams) => Promise<ConnectionResult[]>} [_get_results]
- * @property {(params?: ConnectionsQueryParams) => ConnectionResult[]} [filter_and_score]
- * @property {(results: ConnectionResult[], params?: ConnectionsQueryParams) => Promise<ConnectionResult[]>} [post_process]
- * @property {(params: ConnectionsQueryParams) => Promise<void>|void} [pre_process]
+ * @property {(params?: ConnectionsPreparedParams) => ConnectionResult[]} [filter_and_score]
+ * @property {(results: ConnectionResult[], params?: ConnectionsPreparedParams) => Promise<ConnectionResult[]>} [post_process]
  * @property {string} connections_list_component_key
  */
 export const ConnectionsListScopeOverrides: {};
@@ -844,10 +934,8 @@ export type ConnectionsPluginOverrides = {
     };
     update_available?: boolean;
     latest_release_version?: string;
-    connections_view_location_listener?: (() => void);
     connections_footer_view?: ConnectionsFooterViewScope;
     open_connections_view?: (params?: object) => Promise<unknown> | unknown;
-    _open_connections_view_base?: (...args: unknown[]) => Promise<unknown> | unknown;
     open_note?: (target_path: string, event?: Event | null) => Promise<void> | void;
     get_editor_view: () => ConnectionsEditorView | null;
     addSettingTab: (tab: object) => void;
@@ -871,10 +959,8 @@ export type ConnectionsPluginOverrides = {
  * @property {{unload: () => void}} [notices]
  * @property {boolean} [update_available]
  * @property {string} [latest_release_version]
- * @property {(() => void)} [connections_view_location_listener]
  * @property {ConnectionsFooterViewScope} [connections_footer_view]
  * @property {(params?: object) => Promise<unknown>|unknown} [open_connections_view]
- * @property {(...args: unknown[]) => Promise<unknown>|unknown} [_open_connections_view_base]
  * @property {(target_path: string, event?: Event|null) => Promise<void>|void} [open_note]
  * @property {() => ConnectionsEditorView|null} get_editor_view
  * @property {(tab: object) => void} addSettingTab
@@ -921,7 +1007,6 @@ export type ConnectionsEnvExtensions = {
     smart_graph_plugin?: {
         _loaded?: boolean;
     };
-    unload_main?: (plugin: ConnectionsPlugin) => void;
     build_menu?: (menu_key: string, menu: ConnectionsMenu, scope: object, params?: ConnectionsActionParams) => void;
 };
 /**
@@ -947,7 +1032,6 @@ export type ConnectionsEnvExtensions = {
  * @property {boolean} [is_pro]
  * @property {{settings?: {native_notice_attention?: boolean}}} [event_logs]
  * @property {{_loaded?: boolean}} [smart_graph_plugin]
- * @property {(plugin: ConnectionsPlugin) => void} [unload_main]
  * @property {(menu_key: string, menu: ConnectionsMenu, scope: object, params?: ConnectionsActionParams) => void} [build_menu]
  */
 export const ConnectionsEnvExtensions: {};
@@ -1160,6 +1244,7 @@ export type ConnectionsComponentOptions = {
     connections_settings?: ConnectionsListSettings;
     connections_list_component_key?: string;
     results?: ConnectionResult[];
+    visible_results?: ConnectionResult[];
     container?: HTMLElement;
     render_connections?: () => Promise<void> | void;
     event_key_domain?: string;
@@ -1167,6 +1252,10 @@ export type ConnectionsComponentOptions = {
     width?: number;
     height?: number;
     force?: boolean;
+    /**
+     * - Reports rendered results to presenter-owned state.
+     */
+    on_visible_results?: (results: ConnectionResult[]) => void;
 };
 /**
  * @typedef {Object} ConnectionsComponentOptions
@@ -1174,6 +1263,7 @@ export type ConnectionsComponentOptions = {
  * @property {ConnectionsListSettings} [connections_settings]
  * @property {string} [connections_list_component_key]
  * @property {ConnectionResult[]} [results]
+ * @property {ConnectionResult[]} [visible_results]
  * @property {HTMLElement} [container]
  * @property {() => Promise<void>|void} [render_connections]
  * @property {string} [event_key_domain]
@@ -1181,6 +1271,7 @@ export type ConnectionsComponentOptions = {
  * @property {number} [width]
  * @property {number} [height]
  * @property {boolean} [force]
+ * @property {(results: ConnectionResult[]) => void} [on_visible_results] - Reports rendered results to presenter-owned state.
  */
 export const ConnectionsComponentOptions: {};
 export type ConnectionsMenuState = {
@@ -1188,6 +1279,10 @@ export type ConnectionsMenuState = {
     container: ConnectionsViewElement;
     connections_list: ConnectionsListScope;
     connections_settings?: ConnectionsListSettings;
+    /**
+     * - Last successfully rendered list snapshot.
+     */
+    visible_results: ConnectionResult[];
 };
 /**
  * @typedef {Object} ConnectionsMenuState
@@ -1195,6 +1290,7 @@ export type ConnectionsMenuState = {
  * @property {ConnectionsViewElement} container
  * @property {ConnectionsListScope} connections_list
  * @property {ConnectionsListSettings} [connections_settings]
+ * @property {ConnectionResult[]} visible_results - Last successfully rendered list snapshot.
  */
 export const ConnectionsMenuState: {};
 export type ConnectionsMenuItemOverrides = {

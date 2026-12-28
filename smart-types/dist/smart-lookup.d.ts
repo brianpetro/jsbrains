@@ -16,21 +16,17 @@ export type LookupListItemComponentSettings = {
 export const LookupListItemComponentSettings: {};
 export type LookupListSettings = {
     /**
-     * - Action used to retrieve Lookup results.
-     */
-    get_results_action_key?: string;
-    /**
      * - Collection used as the result source.
      */
     results_collection_key?: string;
     /**
-     * - Scoring action key.
-     */
-    score_algo_key?: string;
-    /**
      * - Maximum number of results.
      */
     results_limit?: number;
+    /**
+     * - Query excerpts used by explicit Pro generation (0-20; default 5).
+     */
+    hyde_context_top_k?: number;
     /**
      * - Whether result items render expanded by default.
      */
@@ -44,10 +40,9 @@ export type LookupListSettings = {
 };
 /**
  * @typedef {Object} LookupListSettings
- * @property {string} [get_results_action_key] - Action used to retrieve Lookup results.
  * @property {string} [results_collection_key] - Collection used as the result source.
- * @property {string} [score_algo_key] - Scoring action key.
  * @property {number} [results_limit] - Maximum number of results.
+ * @property {number} [hyde_context_top_k] - Query excerpts used by explicit Pro generation (0-20; default 5).
  * @property {boolean} [expanded_view] - Whether result items render expanded by default.
  * @property {{lookup_v3_list_item?: LookupListItemComponentSettings}} [components] - Component-specific settings.
  */
@@ -196,11 +191,43 @@ export type LookupResult = {
  * @property {number} score - Similarity or relevance score.
  */
 export const LookupResult: {};
+export type LookupHypotheticalDocument = {
+    /**
+     * - Hypothetical source path or block key.
+     */
+    path: string;
+    /**
+     * - Hypothetical item content.
+     */
+    content: string;
+};
+/**
+ * @typedef {Object} LookupHypotheticalDocument
+ * @property {string} path - Hypothetical source path or block key.
+ * @property {string} content - Hypothetical item content.
+ */
+export const LookupHypotheticalDocument: {};
 export type LookupComponentParams = {
     /**
      * - Lookup query.
      */
     query?: string;
+    /**
+     * - Caller-provided hypothetical item for document retrieval; not persisted.
+     */
+    hypothetical_document?: LookupHypotheticalDocument;
+    /**
+     * - Maximum number of results.
+     */
+    limit?: number;
+    /**
+     * - Candidate collection.
+     */
+    results_collection_key?: "smart_sources" | "smart_blocks";
+    /**
+     * - Candidate filters.
+     */
+    filter?: object;
     /**
      * - Whether the query should auto-submit.
      */
@@ -265,6 +292,10 @@ export type LookupComponentParams = {
 /**
  * @typedef {Object} LookupComponentParams
  * @property {string} [query] - Lookup query.
+ * @property {LookupHypotheticalDocument} [hypothetical_document] - Caller-provided hypothetical item for document retrieval; not persisted.
+ * @property {number} [limit] - Maximum number of results.
+ * @property {'smart_sources'|'smart_blocks'} [results_collection_key] - Candidate collection.
+ * @property {object} [filter] - Candidate filters.
  * @property {boolean} [auto_submit] - Whether the query should auto-submit.
  * @property {string} [event_source] - Source that initiated the action.
  * @property {boolean} [active] - Whether an opened view should be active.
@@ -292,6 +323,10 @@ export type LookupList = {
      */
     data: LookupListData;
     /**
+     * - Final displayed results; null until available, never persisted.
+     */
+    results: LookupResult[] | null;
+    /**
      * - Smart Environment containing the list.
      */
     env: LookupEnvironment;
@@ -299,7 +334,9 @@ export type LookupList = {
      * - Lookup List actions.
      */
     actions: {
-        lookup_list_get_results?: (params?: LookupComponentParams) => Promise<LookupResult[]> | LookupResult[];
+        [x: string]: (params?: LookupComponentParams, request_context?: {
+            is_current?: () => boolean;
+        }) => Promise<LookupResult[]> | LookupResult[];
     };
     /**
      * - Resolved Lookup settings.
@@ -318,8 +355,9 @@ export type LookupList = {
  * @typedef {Object} LookupList
  * @property {string} key - Stable Lookup List key.
  * @property {LookupListData} data - Persisted Lookup List data.
+ * @property {LookupResult[]|null} results - Final displayed results; null until available, never persisted.
  * @property {LookupEnvironment} env - Smart Environment containing the list.
- * @property {{lookup_list_get_results?: (params?: LookupComponentParams) => Promise<LookupResult[]>|LookupResult[]}} actions - Lookup List actions.
+ * @property {Object.<string, (params?: LookupComponentParams, request_context?: {is_current?: () => boolean}) => Promise<LookupResult[]>|LookupResult[]>} actions - Lookup List actions.
  * @property {LookupListSettings} settings - Resolved Lookup settings.
  * @property {(params?: LookupComponentParams) => Promise<LookupResult[]>|LookupResult[]} [get_results] - Direct result retrieval fallback.
  * @property {LookupList} [item] - Compatibility item alias.
@@ -342,6 +380,10 @@ export type LookupLists = {
      * - Creates or reuses a Lookup List.
      */
     new_item: (params: LookupComponentParams) => LookupList;
+    /**
+     * - Resolves a retained Lookup List by key.
+     */
+    get: (key?: string) => LookupList | undefined;
 };
 /**
  * @typedef {Object} LookupLists
@@ -349,6 +391,7 @@ export type LookupLists = {
  * @property {LookupListSettings} settings - Resolved collection settings.
  * @property {import('./smart-environment.js').SettingsConfig} settings_config - Collection settings schema.
  * @property {(params: LookupComponentParams) => LookupList} new_item - Creates or reuses a Lookup List.
+ * @property {(key?: string) => LookupList|undefined} get - Resolves a retained Lookup List by key.
  */
 export const LookupLists: {};
 export type LookupPlugin = {
@@ -459,6 +502,9 @@ export type LookupEnvironment = {
      * - Resolved environment configuration.
      */
     config: {
+        actions?: {
+            [x: string]: object;
+        };
         collections: {
             lookup_lists: {
                 settings_config: import("./smart-environment.js").SettingsConfig;
@@ -484,11 +530,7 @@ export type LookupEnvironment = {
     /**
      * - Builds registered menu actions.
      */
-    build_menu?: (menu_key: string, menu: unknown, scope: LookupList | LookupLists, params?: LookupComponentParams) => unknown;
-    /**
-     * - Unloads a plugin from the environment.
-     */
-    unload_main?: (plugin: LookupPlugin) => unknown;
+    build_menu?: (menu_key: string, menu: unknown, scope: LookupList | LookupLists | LookupView, params?: LookupComponentParams) => unknown;
 };
 /**
  * @typedef {Object} LookupEnvironment
@@ -499,11 +541,10 @@ export type LookupEnvironment = {
  * @property {LookupPlugin} [smart_lookup_plugin] - Smart Lookup plugin reference.
  * @property {LookupPlugin} [main] - Primary plugin reference.
  * @property {LookupApp} [obsidian_app] - Host application reference.
- * @property {{collections: {lookup_lists: {settings_config: import('./smart-environment.js').SettingsConfig}}}} config - Resolved environment configuration.
+ * @property {{actions?: Object.<string, object>, collections: {lookup_lists: {settings_config: import('./smart-environment.js').SettingsConfig}}}} config - Resolved environment configuration.
  * @property {{settings?: {native_notice_attention?: boolean}}} [event_logs] - Event log settings.
  * @property {{emit?: (event_key: string, payload?: Object.<string, unknown>) => unknown}} [events] - Environment event bus.
- * @property {(menu_key: string, menu: unknown, scope: LookupList|LookupLists, params?: LookupComponentParams) => unknown} [build_menu] - Builds registered menu actions.
- * @property {(plugin: LookupPlugin) => unknown} [unload_main] - Unloads a plugin from the environment.
+ * @property {(menu_key: string, menu: unknown, scope: LookupList|LookupLists|LookupView, params?: LookupComponentParams) => unknown} [build_menu] - Builds registered menu actions.
  */
 export const LookupEnvironment: {};
 export type LookupView = {
@@ -519,12 +560,25 @@ export type LookupView = {
      * - Host application.
      */
     app?: LookupApp;
+    /**
+     * - Lookup List keys and current index for this view session; never persisted.
+     */
+    query_history?: {
+        keys: string[];
+        index: number;
+    };
+    /**
+     * - Opens the owning plugin's settings.
+     */
+    open_settings: () => Promise<void>;
 };
 /**
  * @typedef {Object} LookupView
  * @property {LookupEnvironment} env - Lookup environment.
  * @property {LookupPlugin} [plugin] - Owning plugin.
  * @property {LookupApp} [app] - Host application.
+ * @property {{keys: string[], index: number}} [query_history] - Lookup List keys and current index for this view session; never persisted.
+ * @property {() => Promise<void>} open_settings - Opens the owning plugin's settings.
  */
 export const LookupView: {};
 export type LookupComponentRenderer = {
@@ -547,6 +601,10 @@ export type LookupComponentRenderer = {
      */
     empty: (container: Node) => void;
     /**
+     * - Runs cleanup when a rendered container is removed.
+     */
+    attach_disposer: (container: Element, dispose: () => void) => void;
+    /**
      * - Safely replaces container HTML.
      */
     safe_inner_html: (container: Element, html: string) => void;
@@ -561,6 +619,7 @@ export type LookupComponentRenderer = {
  * @property {(html: string) => DocumentFragment} create_doc_fragment - Creates a document fragment from HTML.
  * @property {(icon_name: string) => string} get_icon_html - Returns icon markup.
  * @property {(container: Node) => void} empty - Clears a rendered container.
+ * @property {(container: Element, dispose: () => void) => void} attach_disposer - Runs cleanup when a rendered container is removed.
  * @property {(container: Element, html: string) => void} safe_inner_html - Safely replaces container HTML.
  * @property {(markdown: string, scope?: unknown) => Promise<DocumentFragment>} render_markdown - Renders Markdown.
  */

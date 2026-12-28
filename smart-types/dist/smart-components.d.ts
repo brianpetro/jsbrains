@@ -35,15 +35,15 @@ export type SmartEnvComponentConfig = {
  */
 export const SmartEnvComponentConfig: {};
 export type SmartEnvComponentMap = {
-    [x: string]: SmartEnvComponentConfig;
+    [x: string]: SmartEnvComponentConfig | import("./smart-environment.js").SmartEnvCallable;
 };
 /**
- * @typedef {Object.<string, SmartEnvComponentConfig>} SmartEnvComponentMap
+ * @typedef {Object.<string, SmartEnvComponentConfig|import('./smart-environment.js').SmartEnvCallable>} SmartEnvComponentMap
  * @description Flat component map keyed by snake_case component id.
  */
 export const SmartEnvComponentMap: {};
 /**
- * Canonical SmartComponents collection surface used by render consumers.
+ * Config-backed renderer shared by both SmartEnv rendering entry points.
  */
 export type SmartComponents<TScope = unknown, TOptions = {
     [x: string]: unknown;
@@ -54,7 +54,7 @@ export type SmartComponents<TScope = unknown, TOptions = {
     render_component: (component_key: string, scope: TScope, opts?: TOptions) => Promise<HTMLElement | DocumentFragment>;
 };
 /**
- * Canonical SmartComponents collection surface used by render consumers.
+ * Config-backed renderer shared by both SmartEnv rendering entry points.
  *
  * @template [TScope=unknown]
  * @template [TOptions=Object.<string, unknown>]
@@ -78,18 +78,19 @@ export type SmartComponentData = {
     /**
      * - Render function version.
      */
-    version?: number;
+    version?: number | string;
     /**
      * - Hash of the render function source.
      */
     hash?: string;
 };
 /**
+ * @deprecated Legacy persisted metadata, retained for consumers of older bundles.
  * @typedef {Object} SmartComponentData
  * @property {string} [key] - Stable component key including scope, version, and hash.
  * @property {string} [scope_key] - Scope key used to resolve the component.
  * @property {string} [component_key] - Component id within the scope.
- * @property {number} [version] - Render function version.
+ * @property {number|string} [version] - Render function version.
  * @property {string} [hash] - Hash of the render function source.
  */
 export const SmartComponentData: {};

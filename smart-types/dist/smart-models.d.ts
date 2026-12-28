@@ -102,9 +102,13 @@ export type ModelData = {
      */
     created_at?: number;
     /**
-     * - Provider API key stored with the model config.
+     * - Provider API key, or native credential ID when api_key_is_credential_id is true.
      */
     api_key?: string;
+    /**
+     * - Whether api_key stores a native credential ID instead of the secret value.
+     */
+    api_key_is_credential_id?: boolean;
     /**
      * - Provider adapter key.
      */
@@ -130,7 +134,8 @@ export type ModelData = {
  * @typedef {Object} ModelData
  * @property {string} [key] - Stable model configuration key.
  * @property {number} [created_at] - Epoch milliseconds when the model config was created.
- * @property {string} [api_key] - Provider API key stored with the model config.
+ * @property {string} [api_key] - Provider API key, or native credential ID when api_key_is_credential_id is true.
+ * @property {boolean} [api_key_is_credential_id] - Whether api_key stores a native credential ID instead of the secret value.
  * @property {string} [provider_key] - Provider adapter key.
  * @property {string} [model_key] - Selected provider model id.
  * @property {boolean} [test_passed] - Result of the most recent model test.
@@ -148,9 +153,13 @@ export type ChatCompletionModelData = {
      */
     created_at?: number;
     /**
-     * - Provider API key stored with the model config.
+     * - Provider API key, or native credential ID when api_key_is_credential_id is true.
      */
     api_key?: string;
+    /**
+     * - Whether api_key stores a native credential ID instead of the secret value.
+     */
+    api_key_is_credential_id?: boolean;
     /**
      * - Provider adapter key.
      */
@@ -176,7 +185,8 @@ export type ChatCompletionModelData = {
  * @typedef {Object} ChatCompletionModelData
  * @property {string} [key] - Stable model configuration key.
  * @property {number} [created_at] - Epoch milliseconds when the model config was created.
- * @property {string} [api_key] - Provider API key stored with the model config.
+ * @property {string} [api_key] - Provider API key, or native credential ID when api_key_is_credential_id is true.
+ * @property {boolean} [api_key_is_credential_id] - Whether api_key stores a native credential ID instead of the secret value.
  * @property {string} [provider_key] - Provider adapter key.
  * @property {string} [model_key] - Selected provider model id.
  * @property {boolean} [test_passed] - Result of the most recent model test.
@@ -194,9 +204,13 @@ export type EmbeddingModelData = {
      */
     created_at?: number;
     /**
-     * - Provider API key stored with the model config.
+     * - Provider API key, or native credential ID when api_key_is_credential_id is true.
      */
     api_key?: string;
+    /**
+     * - Whether api_key stores a native credential ID instead of the secret value.
+     */
+    api_key_is_credential_id?: boolean;
     /**
      * - Provider adapter key.
      */
@@ -230,7 +244,8 @@ export type EmbeddingModelData = {
  * @typedef {Object} EmbeddingModelData
  * @property {string} [key] - Stable model configuration key.
  * @property {number} [created_at] - Epoch milliseconds when the model config was created.
- * @property {string} [api_key] - Provider API key stored with the model config.
+ * @property {string} [api_key] - Provider API key, or native credential ID when api_key_is_credential_id is true.
+ * @property {boolean} [api_key_is_credential_id] - Whether api_key stores a native credential ID instead of the secret value.
  * @property {string} [provider_key] - Provider adapter key.
  * @property {string} [model_key] - Selected provider model id.
  * @property {boolean} [test_passed] - Result of the most recent model test.
@@ -250,9 +265,13 @@ export type RankingModelData = {
      */
     created_at?: number;
     /**
-     * - Provider API key stored with the model config.
+     * - Provider API key, or native credential ID when api_key_is_credential_id is true.
      */
     api_key?: string;
+    /**
+     * - Whether api_key stores a native credential ID instead of the secret value.
+     */
+    api_key_is_credential_id?: boolean;
     /**
      * - Provider adapter key.
      */
@@ -278,7 +297,8 @@ export type RankingModelData = {
  * @typedef {Object} RankingModelData
  * @property {string} [key] - Stable model configuration key.
  * @property {number} [created_at] - Epoch milliseconds when the model config was created.
- * @property {string} [api_key] - Provider API key stored with the model config.
+ * @property {string} [api_key] - Provider API key, or native credential ID when api_key_is_credential_id is true.
+ * @property {boolean} [api_key_is_credential_id] - Whether api_key stores a native credential ID instead of the secret value.
  * @property {string} [provider_key] - Provider adapter key.
  * @property {string} [model_key] - Selected provider model id.
  * @property {boolean} [test_passed] - Result of the most recent model test.

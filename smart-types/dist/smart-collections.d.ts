@@ -1,10 +1,21 @@
+/**
+ * Persisted domain fields may arrive before the item has a stable key.
+ * The runtime fills in class_name for persistence compatibility.
+ */
 export type CollectionItemData = {
-    [x: string]: unknown;
+    key?: string;
+    class_name?: string;
+    [field: string]: unknown;
 };
 /**
- * @typedef {Object.<string, unknown>} CollectionItemData
- * @property {string} [key] - Stable item key within its collection.
- * @property {string} [class_name] - Runtime item class name used for persistence compatibility.
+ * Persisted domain fields may arrive before the item has a stable key.
+ * The runtime fills in class_name for persistence compatibility.
+ *
+ * @typedef {{
+ *   key?: string,
+ *   class_name?: string,
+ *   [field: string]: unknown
+ * }} CollectionItemData
  */
 export const CollectionItemData: {};
 export type CollectionFilterOptions = {
@@ -170,7 +181,7 @@ export type CollectionEventPayload = Omit<import("./smart-events.js").SmartEvent
  * > & CollectionEventPayloadOverrides} CollectionEventPayload
  */
 export const CollectionEventPayload: {};
-export type CollectionEventCallback = (payload: CollectionEventPayload & {
+export type CollectionEventCallback = (payload: import("./smart-events.js").SmartEventPayload & {
     [x: string]: unknown;
 }) => void;
 export function CollectionEventCallback(): void;
@@ -221,11 +232,7 @@ export const CollectionScoreResult: {};
  * Canonical structural contract for a Smart Collections item instance.
  * Domain packages should add only their collection relationship and domain fields.
  */
-export type CollectionItem<TData = {
-    [x: string]: unknown;
-}, TEnv = {
-    [x: string]: unknown;
-}, TActions = {
+export type CollectionItem<TData = CollectionItemData, TEnv = CollectionEnv, TActions = {
     [x: string]: unknown;
 }, TFilter = CollectionFilterOptions, TScoreParams = CollectionScoreParams<CollectionFilterOptions>, TScoreOutput = unknown, TEventPayload = CollectionEventPayload> = {
     /**
@@ -306,9 +313,7 @@ export const CollectionItem: {};
 /**
  * Canonical structural contract for a Smart Collections collection instance.
  */
-export type Collection<TItem = unknown, TEnv = {
-    [x: string]: unknown;
-}, TSettings = {
+export type Collection<TItem = unknown, TEnv = CollectionEnv, TSettings = {
     [x: string]: unknown;
 }> = {
     /**
@@ -450,20 +455,58 @@ export type FileSystem = {
  * @property {(path: string) => Promise<FileStat>} stat - Read file metadata.
  */
 export const FileSystem: {};
+/**
+ * Collection and item constructors install an env getter before services load.
+ * The merged config, runtime options, settings store, collection load states,
+ * event bus, data filesystem, lazy module initializer and settings module
+ * depend on the environment's lifecycle. Collections can add their own keys.
+ */
 export type CollectionEnv = {
-    [x: string]: unknown;
+    create_env_getter: import("./smart-environment.js").SmartEnvCore["create_env_getter"];
+    config?: import("./smart-environment.js").SmartEnvConfig;
+    opts?: import("./smart-environment.js").SmartEnvConfig & {
+        [x: string]: unknown;
+    };
+    settings?: {
+        [x: string]: unknown;
+    };
+    collections?: import("./smart-environment.js").SmartEnvCore["collections"];
+    events?: import("./smart-events.js").SmartEvents<import("./smart-events.js").SmartEventPayload & {
+        [x: string]: unknown;
+    }>;
+    data_fs?: FileSystem;
+    init_module?: (module_key: string, opts?: object) => unknown;
+    smart_settings?: {
+        save?: () => Promise<void> | void;
+        apply_defaults?: (defaults: object, group_key?: string) => void;
+        init_group?: (group_key: string, initialize: (group: object) => void) => void;
+    };
+    [key: string]: unknown;
 };
 /**
- * @typedef {Object.<string, unknown>} CollectionEnv
- * @property {(target: Object) => void} create_env_getter - Defines an env getter on the target object.
- * @property {import('./smart-environment.js').SmartEnvConfig} [config] - Merged Smart Environment config.
- * @property {Object.<string, unknown>} [opts] - Runtime environment options.
- * @property {Object.<string, unknown>} [settings] - Runtime settings store.
- * @property {Object.<string, unknown>} [collections] - Collection load-state registry.
- * @property {import('./smart-events.js').SmartEvents<CollectionEventPayload & Object.<string, unknown>>} [events] - Event bus.
- * @property {FileSystem} [data_fs] - Data filesystem adapter.
- * @property {(module_key: string) => unknown} [init_module] - Lazy module initializer.
- * @property {{save?: () => Promise<void>|void}} [smart_settings] - Settings persistence module.
+ * Collection and item constructors install an env getter before services load.
+ * The merged config, runtime options, settings store, collection load states,
+ * event bus, data filesystem, lazy module initializer and settings module
+ * depend on the environment's lifecycle. Collections can add their own keys.
+ *
+ * @typedef {{
+ *   create_env_getter: import('./smart-environment.js').SmartEnvCore['create_env_getter'],
+ *   config?: import('./smart-environment.js').SmartEnvConfig,
+ *   opts?: import('./smart-environment.js').SmartEnvConfig & Object.<string, unknown>,
+ *   settings?: Object.<string, unknown>,
+ *   collections?: import('./smart-environment.js').SmartEnvCore['collections'],
+ *   events?: import('./smart-events.js').SmartEvents<
+ *     import('./smart-events.js').SmartEventPayload & Object.<string, unknown>
+ *   >,
+ *   data_fs?: FileSystem,
+ *   init_module?: (module_key: string, opts?: object) => unknown,
+ *   smart_settings?: {
+ *     save?: () => Promise<void>|void,
+ *     apply_defaults?: (defaults: object, group_key?: string) => void,
+ *     init_group?: (group_key: string, initialize: (group: object) => void) => void
+ *   },
+ *   [key: string]: unknown
+ * }} CollectionEnv
  */
 export const CollectionEnv: {};
 export type CollectionDataAdapterModule = {

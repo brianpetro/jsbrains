@@ -2,9 +2,7 @@ export type SmartViewScope<TSettings = {
     [x: string]: unknown;
 }, TActions = {
     [x: string]: (...args: unknown[]) => unknown;
-}, TEnv = {
-    [x: string]: unknown;
-}> = {
+}, TEnv = import("./smart-collections.js").CollectionEnv> = {
     /**
      * - Scope key used by component/render helpers.
      */
@@ -40,9 +38,7 @@ export type SmartViewInstance<TScope = SmartViewScope<{
     [x: string]: unknown;
 }, {
     [x: string]: (...args: unknown[]) => unknown;
-}, {
-    [x: string]: unknown;
-}>> = {
+}, import("./smart-collections.js").CollectionEnv>> = {
     /**
      * - Creates a fragment from trusted HTML.
      */

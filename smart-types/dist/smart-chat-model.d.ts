@@ -24,12 +24,13 @@ export type ChatModelMessageImagePart = {
      */
     image_url: {
         url: string;
+        detail?: string;
     };
 };
 /**
  * @typedef {Object} ChatModelMessageImagePart
  * @property {'image_url'} type - Image content discriminator.
- * @property {{url: string}} image_url - Image URL payload.
+ * @property {{url: string, detail?: string}} image_url - Image URL payload.
  */
 export const ChatModelMessageImagePart: {};
 export type ChatModelMessageFilePart = {
@@ -71,6 +72,7 @@ export type ChatModelToolDefinition = {
         parameters?: {
             [x: string]: unknown;
         };
+        strict?: boolean;
     };
 };
 /**
@@ -80,6 +82,7 @@ export type ChatModelToolDefinition = {
  * @property {string} function.name - Tool name.
  * @property {string} [function.description] - Tool description.
  * @property {Object.<string, unknown>} [function.parameters] - JSON schema-like parameter object.
+ * @property {boolean} [function.strict] - Explicit function-schema strictness. Responses preserves non-strict behavior when omitted.
  */
 export const ChatModelToolDefinition: {};
 export type ChatModelToolCall = {
@@ -112,11 +115,11 @@ export type ChatModelRequestMessage = {
     /**
      * - Message role.
      */
-    role: "system" | "user" | "assistant" | "tool" | "function";
+    role: "system" | "developer" | "user" | "assistant" | "tool" | "function";
     /**
-     * - Message content.
+     * - Message content, or null for an assistant tool call.
      */
-    content: string | Array<import("./smart-chat-model.js").ChatModelMessageContentPart>;
+    content: string | Array<import("./smart-chat-model.js").ChatModelMessageContentPart> | null;
     /**
      * - Function or tool name for function-role payloads.
      */
@@ -136,8 +139,8 @@ export type ChatModelRequestMessage = {
 };
 /**
  * @typedef {Object} ChatModelRequestMessage
- * @property {'system'|'user'|'assistant'|'tool'|'function'} role - Message role.
- * @property {string|Array<import('./smart-chat-model.js').ChatModelMessageContentPart>} content - Message content.
+ * @property {'system'|'developer'|'user'|'assistant'|'tool'|'function'} role - Message role.
+ * @property {string|Array<import('./smart-chat-model.js').ChatModelMessageContentPart>|null} content - Message content, or null for an assistant tool call.
  * @property {string} [name] - Function or tool name for function-role payloads.
  * @property {Array<import('./smart-chat-model.js').ChatModelToolCall>} [tool_calls] - Tool calls attached to an assistant message.
  * @property {string} [tool_call_id] - Tool call id used by tool-role follow-up messages.
@@ -153,6 +156,36 @@ export type ChatModelRequest = {
      * - Provider model override.
      */
     model?: string;
+    /**
+     * - Native OpenAI transport override; not sent to the provider.
+     */
+    api_format?: "auto" | "responses" | "completions";
+    /**
+     * - Request-level reasoning effort, overriding configured effort when nonempty.
+     */
+    reasoning_effort?: string;
+    /**
+     * - Request-level response verbosity.
+     */
+    verbosity?: string;
+    /**
+     * - Output cap including reasoning; mapped to max_output_tokens for Responses.
+     */
+    max_completion_tokens?: number;
+    /**
+     * - Whether parallel function calls are allowed.
+     */
+    parallel_tool_calls?: boolean;
+    /**
+     * - Responses storage opt-in; defaults to false.
+     */
+    store?: boolean;
+    /**
+     * - Text/JSON output format; mapped to Responses text.format.
+     */
+    response_format?: {
+        [x: string]: unknown;
+    };
     /**
      * - Sampling temperature.
      */
@@ -184,7 +217,7 @@ export type ChatModelRequest = {
     /**
      * - Tool-choice strategy or provider-specific override.
      */
-    tool_choice?: "auto" | "none" | {
+    tool_choice?: "auto" | "none" | "required" | {
         [x: string]: unknown;
     };
 };
@@ -192,6 +225,13 @@ export type ChatModelRequest = {
  * @typedef {Object} ChatModelRequest
  * @property {Array<import('./smart-chat-model.js').ChatModelRequestMessage>} messages - Normalized chat history.
  * @property {string} [model] - Provider model override.
+ * @property {'auto'|'responses'|'completions'} [api_format] - Native OpenAI transport override; not sent to the provider.
+ * @property {string} [reasoning_effort] - Request-level reasoning effort, overriding configured effort when nonempty.
+ * @property {string} [verbosity] - Request-level response verbosity.
+ * @property {number} [max_completion_tokens] - Output cap including reasoning; mapped to max_output_tokens for Responses.
+ * @property {boolean} [parallel_tool_calls] - Whether parallel function calls are allowed.
+ * @property {boolean} [store] - Responses storage opt-in; defaults to false.
+ * @property {Object.<string, unknown>} [response_format] - Text/JSON output format; mapped to Responses text.format.
  * @property {number} [temperature] - Sampling temperature.
  * @property {number} [max_tokens] - Maximum completion token count.
  * @property {boolean} [stream] - Whether the request should stream partial responses.
@@ -199,7 +239,7 @@ export type ChatModelRequest = {
  * @property {number} [presence_penalty] - Presence penalty.
  * @property {number} [frequency_penalty] - Frequency penalty.
  * @property {Array<import('./smart-chat-model.js').ChatModelToolDefinition>} [tools] - Tool definitions available to the model.
- * @property {'auto'|'none'|Object.<string, unknown>} [tool_choice] - Tool-choice strategy or provider-specific override.
+ * @property {'auto'|'none'|'required'|Object.<string, unknown>} [tool_choice] - Tool-choice strategy or provider-specific override.
  */
 export const ChatModelRequest: {};
 export type ChatModelResponseMessage = {
@@ -216,6 +256,10 @@ export type ChatModelResponseMessage = {
      */
     name?: string;
     /**
+     * - Refusal text when provided separately from ordinary content.
+     */
+    refusal?: string;
+    /**
      * - Tool calls emitted by the model.
      */
     tool_calls?: Array<import("./smart-chat-model.js").ChatModelToolCall>;
@@ -225,6 +269,7 @@ export type ChatModelResponseMessage = {
  * @property {'assistant'|'function'|'tool'} role - Normalized response role.
  * @property {string|Array<import('./smart-chat-model.js').ChatModelMessageContentPart>} content - Response content.
  * @property {string} [name] - Function name for function-role responses.
+ * @property {string} [refusal] - Refusal text when provided separately from ordinary content.
  * @property {Array<import('./smart-chat-model.js').ChatModelToolCall>} [tool_calls] - Tool calls emitted by the model.
  */
 export const ChatModelResponseMessage: {};
@@ -240,13 +285,13 @@ export type ChatModelChoice = {
     /**
      * - Provider finish reason.
      */
-    finish_reason?: "stop" | "length" | "tool_calls" | "content_filter" | "function_call" | string;
+    finish_reason?: "stop" | "length" | "tool_calls" | "content_filter" | "function_call" | string | null;
 };
 /**
  * @typedef {Object} ChatModelChoice
  * @property {number} index - Choice index.
  * @property {import('./smart-chat-model.js').ChatModelResponseMessage} message - Normalized response message.
- * @property {'stop'|'length'|'tool_calls'|'content_filter'|'function_call'|string} [finish_reason] - Provider finish reason.
+ * @property {'stop'|'length'|'tool_calls'|'content_filter'|'function_call'|string|null} [finish_reason] - Provider finish reason.
  */
 export const ChatModelChoice: {};
 export type ChatModelUsage = {
@@ -262,12 +307,26 @@ export type ChatModelUsage = {
      * - Combined token count.
      */
     total_tokens?: number;
+    /**
+     * - Provider input-token breakdown, including cached tokens.
+     */
+    prompt_tokens_details?: {
+        [x: string]: number;
+    };
+    /**
+     * - Provider output-token breakdown, including reasoning tokens.
+     */
+    completion_tokens_details?: {
+        [x: string]: number;
+    };
 };
 /**
  * @typedef {Object} ChatModelUsage
  * @property {number} [prompt_tokens] - Prompt token count.
  * @property {number} [completion_tokens] - Completion token count.
  * @property {number} [total_tokens] - Combined token count.
+ * @property {Object.<string, number>} [prompt_tokens_details] - Provider input-token breakdown, including cached tokens.
+ * @property {Object.<string, number>} [completion_tokens_details] - Provider output-token breakdown, including reasoning tokens.
  */
 export const ChatModelUsage: {};
 export type ChatModelResponse = {
