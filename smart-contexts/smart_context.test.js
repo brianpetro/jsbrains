@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import {
   SmartContext,
   migrate_legacy_context_item_exclusions,
@@ -28,7 +29,7 @@ function create_env() {
   return env;
 }
 
-test('migrate_legacy_context_item_exclusions moves exact source, folder, block, and external rows', (t) => {
+test('migrate_legacy_context_item_exclusions moves exact source, folder, block, and external rows', () => {
   const data = {
     context_items: {
       'notes/a.md': {
@@ -52,35 +53,35 @@ test('migrate_legacy_context_item_exclusions moves exact source, folder, block, 
     },
   };
 
-  t.deepEqual(migrate_legacy_context_item_exclusions(data), [
+  assert.deepEqual(migrate_legacy_context_item_exclusions(data), [
     'notes/a.md',
     'notes',
     'notes/a.md#Heading',
     'external:../../cache/a.md',
   ]);
-  t.deepEqual(data.context_items, {});
-  t.like(data.exclusions['notes/a.md'], {
+  assert.deepEqual(data.context_items, {});
+  assert.partialDeepStrictEqual(data.exclusions['notes/a.md'], {
     key: 'notes/a.md',
     kind: 'source',
     source_path: 'notes/a.md',
     exclude: true,
     d: 2,
   });
-  t.like(data.exclusions.notes, {
+  assert.partialDeepStrictEqual(data.exclusions.notes, {
     key: 'notes',
     kind: 'folder',
     source_path: 'notes',
     folder: true,
     exclude: true,
   });
-  t.like(data.exclusions['notes/a.md#Heading'], {
+  assert.partialDeepStrictEqual(data.exclusions['notes/a.md#Heading'], {
     key: 'notes/a.md#Heading',
     kind: 'block',
     source_path: 'notes/a.md',
     subpath: 'Heading',
     exclude: true,
   });
-  t.like(data.exclusions['external:../../cache/a.md'], {
+  assert.partialDeepStrictEqual(data.exclusions['external:../../cache/a.md'], {
     key: 'external:../../cache/a.md',
     kind: 'source',
     source_path: '../../cache/a.md',
@@ -89,7 +90,7 @@ test('migrate_legacy_context_item_exclusions moves exact source, folder, block, 
   });
 });
 
-test('migrate_legacy_context_item_exclusions preserves legacy glob intent without broadening explicit identity', (t) => {
+test('migrate_legacy_context_item_exclusions preserves legacy glob intent without broadening explicit identity', () => {
   const data = {
     context_items: {
       '**/*.test.js': {
@@ -115,33 +116,33 @@ test('migrate_legacy_context_item_exclusions preserves legacy glob intent withou
 
   migrate_legacy_context_item_exclusions(data);
 
-  t.deepEqual(data.exclusions['**/*.test.js'], {
+  assert.deepEqual(data.exclusions['**/*.test.js'], {
     key: '**/*.test.js',
     exclude: true,
     glob: true,
   });
-  t.deepEqual(data.exclusions['*.draft.js'], {
+  assert.deepEqual(data.exclusions['*.draft.js'], {
     key: '*.draft.js',
     exclude: true,
     glob: true,
   });
-  t.like(data.exclusions['[draft].md'], {
+  assert.partialDeepStrictEqual(data.exclusions['[draft].md'], {
     key: '[draft].md',
     kind: 'source',
     source_path: '[draft].md',
     exclude: true,
   });
-  t.false(data.exclusions['[draft].md'].glob === true);
-  t.like(data.exclusions['file?.md'], {
+  assert.equal(data.exclusions['[draft].md'].glob === true, false);
+  assert.partialDeepStrictEqual(data.exclusions['file?.md'], {
     key: 'file?.md',
     kind: 'source',
     source_path: 'file?.md',
     exclude: true,
   });
-  t.false(data.exclusions['file?.md'].glob === true);
+  assert.equal(data.exclusions['file?.md'].glob === true, false);
 });
 
-test('migrate_legacy_context_item_exclusions keeps existing durable exclusions authoritative', (t) => {
+test('migrate_legacy_context_item_exclusions keeps existing durable exclusions authoritative', () => {
   const existing_exclusion = {
     key: 'notes/a.md',
     kind: 'folder',
@@ -163,11 +164,11 @@ test('migrate_legacy_context_item_exclusions keeps existing durable exclusions a
 
   migrate_legacy_context_item_exclusions(data);
 
-  t.false('notes/a.md' in data.context_items);
-  t.is(data.exclusions['notes/a.md'], existing_exclusion);
+  assert.equal('notes/a.md' in data.context_items, false);
+  assert.equal(data.exclusions['notes/a.md'], existing_exclusion);
 });
 
-test('migrate_legacy_context_item_exclusions strips false markers and drops disabled named-context or empty rows', (t) => {
+test('migrate_legacy_context_item_exclusions strips false markers and drops disabled named-context or empty rows', () => {
   const included_item = {
     key: 'notes/a.md',
     exclude: false,
@@ -187,19 +188,19 @@ test('migrate_legacy_context_item_exclusions strips false markers and drops disa
     },
   };
 
-  t.deepEqual(migrate_legacy_context_item_exclusions(data), [
+  assert.deepEqual(migrate_legacy_context_item_exclusions(data), [
     'notes/a.md',
     'Shared',
     '',
   ]);
-  t.is(data.context_items['notes/a.md'], included_item);
-  t.false(Object.prototype.hasOwnProperty.call(included_item, 'exclude'));
-  t.false('Shared' in data.context_items);
-  t.false('' in data.context_items);
-  t.deepEqual(data.exclusions || {}, {});
+  assert.equal(data.context_items['notes/a.md'], included_item);
+  assert.equal(Object.prototype.hasOwnProperty.call(included_item, 'exclude'), false);
+  assert.equal('Shared' in data.context_items, false);
+  assert.equal('' in data.context_items, false);
+  assert.deepEqual(data.exclusions || {}, {});
 });
 
-test('migrate_legacy_context_item_exclusions is idempotent', (t) => {
+test('migrate_legacy_context_item_exclusions is idempotent', () => {
   const data = {
     context_items: {
       'notes/a.md': {
@@ -209,14 +210,14 @@ test('migrate_legacy_context_item_exclusions is idempotent', (t) => {
     },
   };
 
-  t.deepEqual(migrate_legacy_context_item_exclusions(data), ['notes/a.md']);
+  assert.deepEqual(migrate_legacy_context_item_exclusions(data), ['notes/a.md']);
   const migrated_data = JSON.parse(JSON.stringify(data));
 
-  t.deepEqual(migrate_legacy_context_item_exclusions(data), []);
-  t.deepEqual(data, migrated_data);
+  assert.deepEqual(migrate_legacy_context_item_exclusions(data), []);
+  assert.deepEqual(data, migrated_data);
 });
 
-test('SmartContext construction and init migrate legacy rows and queue persistence', (t) => {
+test('SmartContext construction and init migrate legacy rows and queue persistence', () => {
   const env = create_env();
   const ctx = new SmartContext(env, {
     key: 'Current',
@@ -228,10 +229,10 @@ test('SmartContext construction and init migrate legacy rows and queue persisten
     },
   });
 
-  t.false('notes/a.md' in ctx.data.context_items);
-  t.true('notes/a.md' in ctx.data.exclusions);
-  t.true(ctx._queue_save);
-  t.is(env.smart_contexts.queue_save_calls, 1);
+  assert.equal('notes/a.md' in ctx.data.context_items, false);
+  assert.equal('notes/a.md' in ctx.data.exclusions, true);
+  assert.equal(ctx._queue_save, true);
+  assert.equal(env.smart_contexts.queue_save_calls, 1);
 
   ctx.data.context_items['notes/b.md'] = {
     key: 'notes/b.md',
@@ -240,13 +241,13 @@ test('SmartContext construction and init migrate legacy rows and queue persisten
   ctx._queue_save = false;
   ctx.init();
 
-  t.false('notes/b.md' in ctx.data.context_items);
-  t.true('notes/b.md' in ctx.data.exclusions);
-  t.true(ctx._queue_save);
-  t.is(env.smart_contexts.queue_save_calls, 2);
+  assert.equal('notes/b.md' in ctx.data.context_items, false);
+  assert.equal('notes/b.md' in ctx.data.exclusions, true);
+  assert.equal(ctx._queue_save, true);
+  assert.equal(env.smart_contexts.queue_save_calls, 2);
 });
 
-test('SmartContext add_item never persists legacy exclusion metadata', (t) => {
+test('SmartContext add_item never persists legacy exclusion metadata', () => {
   const env = create_env();
   const ctx = new SmartContext(env, {
     key: 'Current',
@@ -260,14 +261,14 @@ test('SmartContext add_item never persists legacy exclusion metadata', (t) => {
     emit_updated: false,
   });
 
-  t.true('notes/a.md' in ctx.data.context_items);
-  t.false(Object.prototype.hasOwnProperty.call(
+  assert.equal('notes/a.md' in ctx.data.context_items, true);
+  assert.equal(Object.prototype.hasOwnProperty.call(
     ctx.data.context_items['notes/a.md'],
     'exclude',
-  ));
+  ), false);
 });
 
-test('SmartContext removal deletes grouped rows instead of writing legacy exclusions', (t) => {
+test('SmartContext removal deletes grouped rows instead of writing legacy exclusions', () => {
   const env = create_env();
   const ctx = new SmartContext(env, {
     key: 'Current',
@@ -287,11 +288,11 @@ test('SmartContext removal deletes grouped rows instead of writing legacy exclus
     emit_updated: false,
   });
 
-  t.deepEqual(ctx.data.context_items, {});
-  t.deepEqual(ctx.data.exclusions, {});
+  assert.deepEqual(ctx.data.context_items, {});
+  assert.deepEqual(ctx.data.exclusions, {});
 });
 
-test('SmartContext counts and clears included items and durable exclusions separately', (t) => {
+test('SmartContext counts and clears included items and durable exclusions separately', () => {
   const env = create_env();
   const ctx = new SmartContext(env, {
     key: 'Current',
@@ -309,42 +310,42 @@ test('SmartContext counts and clears included items and durable exclusions separ
   });
   ctx.emit_event = () => {};
 
-  t.deepEqual(ctx.context_item_keys, ['notes/a.md']);
-  t.deepEqual(ctx.excluded_context_item_keys, ['notes/b.md']);
-  t.is(ctx.item_count, 1);
-  t.is(ctx.excluded_item_count, 1);
-  t.true(ctx.has_context_items);
-  t.true(ctx.has_excluded_context_items);
+  assert.deepEqual(ctx.context_item_keys, ['notes/a.md']);
+  assert.deepEqual(ctx.excluded_context_item_keys, ['notes/b.md']);
+  assert.equal(ctx.item_count, 1);
+  assert.equal(ctx.excluded_item_count, 1);
+  assert.equal(ctx.has_context_items, true);
+  assert.equal(ctx.has_excluded_context_items, true);
 
   ctx.clear_all();
 
-  t.deepEqual(ctx.data.context_items, {});
-  t.deepEqual(ctx.data.exclusions, {});
+  assert.deepEqual(ctx.data.context_items, {});
+  assert.deepEqual(ctx.data.exclusions, {});
 });
 
 
-test('get_text uses a supplied snapshot, preserves depth order and does not mutate its order', async (t) => {
+test('get_text uses a supplied snapshot, preserves depth order and does not mutate its order', async () => {
   const reads = [];
   const items = [
     { key: 'late.md', data: { d: 2 }, get_text: async () => { reads.push('late'); return 'late'; } },
-    { key: 'image.png', data: { d: 1 }, is_media: true, get_text: async () => { t.fail('Media text read'); } },
+    { key: 'image.png', data: { d: 1 }, is_media: true, get_text: async () => { assert.fail('Media text read'); } },
     { key: 'early.md', data: { d: 0 }, get_text: async () => { reads.push('early'); return 'early'; } },
   ];
   const scope = {
     get context_items() { throw new Error('Snapshot must not rehydrate'); },
     actions: {
       context_merge_template(text, params) {
-        t.deepEqual(params.context_items.map(({ key }) => key), ['early.md', 'image.png', 'late.md']);
+        assert.deepEqual(params.context_items.map(({ key }) => key), ['early.md', 'image.png', 'late.md']);
         return `<context>${text}</context>`;
       },
     },
   };
-  t.is(await SmartContext.prototype.get_text.call(scope, { context_items: items }), '<context>early\nlate</context>');
-  t.deepEqual(reads, ['early', 'late']);
-  t.deepEqual(items.map(({ key }) => key), ['late.md', 'image.png', 'early.md']);
+  assert.equal(await SmartContext.prototype.get_text.call(scope, { context_items: items }), '<context>early\nlate</context>');
+  assert.deepEqual(reads, ['early', 'late']);
+  assert.deepEqual(items.map(({ key }) => key), ['late.md', 'image.png', 'early.md']);
 });
 
-test('get_text applies function and item filters to a supplied snapshot, including an empty one', async (t) => {
+test('get_text applies function and item filters to a supplied snapshot, including an empty one', async () => {
   const items = ['a', 'b'].map((key) => ({
     key, data: { d: 0 },
     get_text: async () => key,
@@ -354,18 +355,18 @@ test('get_text applies function and item filters to a supplied snapshot, includi
     get context_items() { throw new Error('Snapshot must not rehydrate'); },
     actions: {},
   };
-  t.is(await SmartContext.prototype.get_text.call(scope, { context_items: items, filter: (item) => item.key === 'b' }), 'b');
-  t.is(await SmartContext.prototype.get_text.call(scope, { context_items: items, filter: { key: 'a' } }), 'a');
-  t.is(await SmartContext.prototype.get_text.call(scope, { context_items: [] }), '');
+  assert.equal(await SmartContext.prototype.get_text.call(scope, { context_items: items, filter: (item) => item.key === 'b' }), 'b');
+  assert.equal(await SmartContext.prototype.get_text.call(scope, { context_items: items, filter: { key: 'a' } }), 'a');
+  assert.equal(await SmartContext.prototype.get_text.call(scope, { context_items: [] }), '');
 });
 
-test('get_text still hydrates by default and preserves non-string read-error handling', async (t) => {
+test('get_text still hydrates by default and preserves non-string read-error handling', async () => {
   const errors = [];
   const filter = () => true;
   const scope = {
     context_items: {
       filter(actual_filter) {
-        t.is(actual_filter, filter);
+        assert.equal(actual_filter, filter);
         return [
           { key: 'empty.md', data: { d: 0 }, get_text: async () => '' },
           { key: 'missing.md', data: { d: 1 }, get_text: async () => ({ error: 'missing' }) },
@@ -375,52 +376,51 @@ test('get_text still hydrates by default and preserves non-string read-error han
     actions: {},
     emit_get_text_error(item, result) { errors.push({ key: item.key, result }); },
   };
-  t.is(await SmartContext.prototype.get_text.call(scope, { filter }), '');
-  t.deepEqual(errors, [{ key: 'missing.md', result: { error: 'missing' } }]);
+  assert.equal(await SmartContext.prototype.get_text.call(scope, { filter }), '');
+  assert.deepEqual(errors, [{ key: 'missing.md', result: { error: 'missing' } }]);
 });
 
-test('get_text preserves thrown read failures for supplied snapshots', async (t) => {
+test('get_text preserves thrown read failures for supplied snapshots', async () => {
   const error = new Error('Read failed');
   const scope = { actions: {} };
-  const result = await t.throwsAsync(() => SmartContext.prototype.get_text.call(scope, {
+  await assert.rejects(() => SmartContext.prototype.get_text.call(scope, {
     context_items: [{ key: 'broken.md', data: { d: 0 }, get_text: async () => { throw error; } }],
-  }));
-  t.is(result, error);
+  }), err => err === error);
 });
 
 
-test('SmartContext initializes usage without inventing a prior use', (t) => {
+test('SmartContext initializes usage without inventing a prior use', () => {
   const ctx = new SmartContext(create_env(), { key: 'Named', name: 'Named' });
-  t.is(ctx.data.usage_ct, 0);
-  t.false('last_used_at' in ctx.data);
+  assert.equal(ctx.data.usage_ct, 0);
+  assert.equal('last_used_at' in ctx.data, false);
 });
 
-test('record_usage saves the count and timestamp together without changing the definition', (t) => {
+test('record_usage saves the count and timestamp together without changing the definition', () => {
   const env = create_env();
   const ctx = new SmartContext(env, {
     key: 'Named', name: 'Named', usage_ct: 5, locked: true,
     context_items: { 'note.md': { key: 'note.md' } },
   });
   const before = JSON.parse(JSON.stringify(ctx.data));
-  ctx.emit_event = () => t.fail('Usage bookkeeping must not emit a definition update');
+  ctx.emit_event = () => assert.fail('Usage bookkeeping must not emit a definition update');
   const earliest = Date.now();
   ctx.record_usage();
 
-  t.true(Number.isInteger(ctx.data.last_used_at));
-  t.true(ctx.data.last_used_at >= earliest);
-  t.true(ctx.data.last_used_at <= Date.now());
-  t.deepEqual(ctx.data, { ...before, usage_ct: 6, last_used_at: ctx.data.last_used_at });
-  t.true(ctx._queue_save);
-  t.is(env.smart_contexts.queue_save_calls, 1);
+  assert.equal(Number.isInteger(ctx.data.last_used_at), true);
+  assert.equal(ctx.data.last_used_at >= earliest, true);
+  assert.equal(ctx.data.last_used_at <= Date.now(), true);
+  assert.deepEqual(ctx.data, { ...before, usage_ct: 6, last_used_at: ctx.data.last_used_at });
+  assert.equal(ctx._queue_save, true);
+  assert.equal(env.smart_contexts.queue_save_calls, 1);
 
   ctx.data.last_used_at = 1;
   ctx.record_usage();
-  t.true(ctx.data.last_used_at >= earliest);
-  t.is(ctx.data.usage_ct, 7);
-  t.is(env.smart_contexts.queue_save_calls, 2);
+  assert.equal(ctx.data.last_used_at >= earliest, true);
+  assert.equal(ctx.data.usage_ct, 7);
+  assert.equal(env.smart_contexts.queue_save_calls, 2);
 });
 
-test('record_usage tracks unnamed contexts and initializes an absent counter', (t) => {
+test('record_usage tracks unnamed contexts and initializes an absent counter', () => {
   for (const name of [undefined, '', '   ']) {
     const env = create_env();
     const ctx = new SmartContext(env, { key: 'source.md', name });
@@ -428,10 +428,10 @@ test('record_usage tracks unnamed contexts and initializes an absent counter', (
     const earliest = Date.now();
     ctx.record_usage();
 
-    t.is(ctx.data.usage_ct, 1);
-    t.true(ctx.data.last_used_at >= earliest);
-    t.true(ctx.data.last_used_at <= Date.now());
-    t.is(env.smart_contexts.queue_save_calls, 1);
-    t.true(ctx._queue_save);
+    assert.equal(ctx.data.usage_ct, 1);
+    assert.equal(ctx.data.last_used_at >= earliest, true);
+    assert.equal(ctx.data.last_used_at <= Date.now(), true);
+    assert.equal(env.smart_contexts.queue_save_calls, 1);
+    assert.equal(ctx._queue_save, true);
   }
 });

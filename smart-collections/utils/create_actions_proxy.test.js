@@ -1,7 +1,8 @@
-import test from "ava";
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { create_actions_proxy } from "./create_actions_proxy.js";
 
-test("create_actions_proxy resolves and materializes only the requested action", t => {
+test("create_actions_proxy resolves and materializes only the requested action", () => {
   let unused_reads = 0;
   const base_actions = {
     selected: {
@@ -34,12 +35,12 @@ test("create_actions_proxy resolves and materializes only the requested action",
     },
   ]);
 
-  t.is(unused_reads, 0);
-  t.is(actions.selected(), "item");
-  t.is(unused_reads, 0);
+  assert.equal(unused_reads, 0);
+  assert.equal(actions.selected(), "item");
+  assert.equal(unused_reads, 0);
 });
 
-test("create_actions_proxy preserves scoped and ordered source precedence", t => {
+test("create_actions_proxy preserves scoped and ordered source precedence", () => {
   class ScopedItem {}
   ScopedItem.key = "smart_source";
 
@@ -67,10 +68,10 @@ test("create_actions_proxy preserves scoped and ordered source precedence", t =>
     },
   ]);
 
-  t.is(actions.action_key(), "override scoped");
+  assert.equal(actions.action_key(), "override scoped");
 });
 
-test("create_actions_proxy caches scoped bucket classification across proxies", t => {
+test("create_actions_proxy caches scoped bucket classification across proxies", () => {
   class ScopedItem {}
   ScopedItem.key = "smart_source";
 
@@ -97,14 +98,14 @@ test("create_actions_proxy caches scoped bucket classification across proxies", 
   const first_actions = create_actions_proxy(new ScopedItem(), [action_source]);
   const second_actions = create_actions_proxy(new ScopedItem(), [action_source]);
 
-  t.deepEqual(Object.keys(first_actions), ["first_action", "second_action"]);
-  t.is(first_actions.first_action(), "first");
-  t.is(own_keys_calls, 2);
-  t.is(second_actions.second_action(), "second");
-  t.is(own_keys_calls, 2);
+  assert.deepEqual(Object.keys(first_actions), ["first_action", "second_action"]);
+  assert.equal(first_actions.first_action(), "first");
+  assert.equal(own_keys_calls, 2);
+  assert.equal(second_actions.second_action(), "second");
+  assert.equal(own_keys_calls, 2);
 });
 
-test("create_actions_proxy caches bound actions and clones accessed action metadata", t => {
+test("create_actions_proxy caches bound actions and clones accessed action metadata", () => {
   const action_source = {
     action_key: {
       action() {
@@ -123,15 +124,15 @@ test("create_actions_proxy caches bound actions and clones accessed action metad
   const second_actions = create_actions_proxy(second_item, [action_source]);
 
   const first_action = first_actions.action_key;
-  t.is(first_action, first_actions.action_key);
-  t.is(first_action(), first_item);
-  t.is(second_actions.action_key(), second_item);
+  assert.equal(first_action, first_actions.action_key);
+  assert.equal(first_action(), first_item);
+  assert.equal(second_actions.action_key(), second_item);
 
   first_action.settings_config.nested.value = 2;
-  t.is(second_actions.action_key.settings_config.nested.value, 1);
+  assert.equal(second_actions.action_key.settings_config.nested.value, 1);
 });
 
-test("create_actions_proxy supports function, action object, and class registrations", t => {
+test("create_actions_proxy supports function, action object, and class registrations", () => {
   class ClassAction {
     constructor(ctx) {
       this.ctx = ctx;
@@ -156,14 +157,14 @@ test("create_actions_proxy supports function, action object, and class registrat
     class_action: ClassAction,
   }]);
 
-  t.is(actions.function_action(), ctx);
-  t.is(actions.object_action(), ctx);
-  t.is(actions.object_action.display_name, "Object action");
-  t.is(actions.class_action(), ctx);
-  t.true(actions.class_action.instance instanceof ClassAction);
+  assert.equal(actions.function_action(), ctx);
+  assert.equal(actions.object_action(), ctx);
+  assert.equal(actions.object_action.display_name, "Object action");
+  assert.equal(actions.class_action(), ctx);
+  assert.equal(actions.class_action.instance instanceof ClassAction, true);
 });
 
-test("create_actions_proxy preserves reflection and local overrides", t => {
+test("create_actions_proxy preserves reflection and local overrides", () => {
   class ScopedItem {}
   ScopedItem.key = "smart_source";
 
@@ -184,19 +185,19 @@ test("create_actions_proxy preserves reflection and local overrides", t => {
     },
   }]);
 
-  t.deepEqual(Object.keys(actions), ["global_action", "scoped_action"]);
-  t.true("global_action" in actions);
-  t.true("scoped_action" in actions);
-  t.false("hidden_action" in actions);
+  assert.deepEqual(Object.keys(actions), ["global_action", "scoped_action"]);
+  assert.equal("global_action" in actions, true);
+  assert.equal("scoped_action" in actions, true);
+  assert.equal("hidden_action" in actions, false);
 
   actions.global_action = () => "local";
-  t.is(actions.global_action(), "local");
+  assert.equal(actions.global_action(), "local");
   delete actions.global_action;
-  t.is(actions.global_action(), "global");
-  t.is(Object.prototype.toString.call(actions), "[object ActionsProxy]");
+  assert.equal(actions.global_action(), "global");
+  assert.equal(Object.prototype.toString.call(actions), "[object ActionsProxy]");
 });
 
-test("shared action registries resolve current source values for new proxies", t => {
+test("shared action registries resolve current source values for new proxies", () => {
   const action_source = {
     action_key() {
       return "first";
@@ -204,13 +205,13 @@ test("shared action registries resolve current source values for new proxies", t
   };
   const first_actions = create_actions_proxy({}, [action_source]);
 
-  t.is(first_actions.action_key(), "first");
+  assert.equal(first_actions.action_key(), "first");
 
   action_source.action_key = function action_key() {
     return "second";
   };
   const second_actions = create_actions_proxy({}, [action_source]);
 
-  t.is(first_actions.action_key(), "first");
-  t.is(second_actions.action_key(), "second");
+  assert.equal(first_actions.action_key(), "first");
+  assert.equal(second_actions.action_key(), "second");
 });

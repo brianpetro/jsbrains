@@ -1,5 +1,6 @@
-const test = require('ava');
-const { is_valid_tool_call } = require('./is_valid_tool_call');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { is_valid_tool_call } from './is_valid_tool_call.js';
 
 const tool_example = {
   "type": "function",
@@ -20,34 +21,56 @@ const tool_example = {
   }
 };
 
-test('valid tool call', t => {
+test('valid tool call', () => {
   const tool_call_content = { location: "San Francisco, CA", unit: "celsius" };
-  t.notThrows(() => is_valid_tool_call(tool_example, tool_call_content));
+  assert.equal(is_valid_tool_call(tool_example, tool_call_content), true);
+});
+
+test('numeric enum validation uses the coerced argument', () => {
+  const tool = { function: { parameters: { properties: { count: { type: 'number', enum: [1, 2] } } } } };
+  const args = { count: '2' };
+  assert.equal(is_valid_tool_call(tool, args), true);
+  assert.equal(args.count, 2);
 });
 
 test('invalid tool call - missing required key', t => {
   const tool_call_content = { unit: "celsius" };
-  t.throws(() => is_valid_tool_call(tool_example, tool_call_content), { message: /missing required key location/ });
+  const warn = t.mock.method(console, 'warn', () => {});
+  const valid = is_valid_tool_call(tool_example, tool_call_content);
+  assert.match(warn.mock.calls[0].arguments[0], /missing required key location/);
+  assert.equal(valid, false);
 });
 
 test('invalid tool call - invalid enum value', t => {
   const tool_call_content = { location: "San Francisco, CA", unit: "kelvin" };
-  t.throws(() => is_valid_tool_call(tool_example, tool_call_content), { message: /is not in enum/ });
+  const warn = t.mock.method(console, 'warn', () => {});
+  const valid = is_valid_tool_call(tool_example, tool_call_content);
+  assert.match(warn.mock.calls[0].arguments[0], /is not in enum/);
+  assert.equal(valid, false);
 });
 
 test('invalid tool call - missing key in tool spec', t => {
   const tool_call_content = { location: "San Francisco, CA", temperature: "20" };
-  t.throws(() => is_valid_tool_call(tool_example, tool_call_content), { message: /missing key temperature in tool spec/ });
+  const warn = t.mock.method(console, 'warn', () => {});
+  const valid = is_valid_tool_call(tool_example, tool_call_content);
+  assert.match(warn.mock.calls[0].arguments[0], /missing key temperature in tool spec/);
+  assert.equal(valid, false);
 });
 
 test('invalid tool call - incorrect type', t => {
   const tool_call_content = { location: 12345, unit: "celsius" };
-  t.throws(() => is_valid_tool_call(tool_example, tool_call_content), { message: /is not of type string/ });
+  const warn = t.mock.method(console, 'warn', () => {});
+  const valid = is_valid_tool_call(tool_example, tool_call_content);
+  assert.match(warn.mock.calls[0].arguments[0], /is not of type string/);
+  assert.equal(valid, false);
 });
 
 test('invalid tool call - empty object', t => {
   const tool_call_content = {};
-  t.throws(() => is_valid_tool_call(tool_example, tool_call_content), { message: /object is empty/ });
+  const warn = t.mock.method(console, 'warn', () => {});
+  const valid = is_valid_tool_call(tool_example, tool_call_content);
+  assert.match(warn.mock.calls[0].arguments[0], /object is empty/);
+  assert.equal(valid, false);
 });
 
 /**
@@ -71,7 +94,7 @@ test('invalid tool call - empty object', t => {
  * 
  */
 
-test('should handle array as type', t => {
+test('should handle array as type', () => {
   const tool_call_content = { hypotheticals: ["PARENT FOLDER NAME > CHILD FOLDER NAME > FILE NAME > HEADING 1 > HEADING 2 > HEADING 3: HYPOTHETICAL NOTE CONTENTS"] };
   const tool_spec = {
     "type": "function",
@@ -89,6 +112,6 @@ test('should handle array as type', t => {
       }
     }
   };
-  t.notThrows(() => is_valid_tool_call(tool_spec, tool_call_content));
+  assert.equal(is_valid_tool_call(tool_spec, tool_call_content), true);
 });
 

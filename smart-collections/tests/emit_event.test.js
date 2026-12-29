@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { Collection } from '../collection.js';
 import { CollectionItem } from '../item.js';
 import { SmartEvents } from '../../smart-events/smart_events.js';
@@ -35,25 +36,25 @@ function create_collection(env) {
   return new TestItems(env, { collection_key: 'test_items', item_type: TestItem });
 }
 
-test('collection emit_event appends collection_key', t => {
+test('collection emit_event appends collection_key', () => {
   const env = create_env();
   const collection = create_collection(env);
   let captured;
   env.events.on('foo:bar', e => { captured = e; });
   collection.emit_event('foo:bar', { a: 1 });
-  t.is(captured.collection_key, 'test_items');
-  t.is(captured.a, 1);
-  t.truthy(captured.at);
+  assert.equal(captured.collection_key, 'test_items');
+  assert.equal(captured.a, 1);
+  assert.ok(captured.at);
 });
 
-test('item emit_event appends item metadata', t => {
+test('item emit_event appends item metadata', () => {
   const env = create_env();
   const item = new TestItem(env, { key: 'one', class_name: 'TestItem' });
   let captured;
   env.events.on('foo:bar', e => { captured = e; });
   item.emit_event('foo:bar', { b: 2 });
-  t.is(captured.collection_key, item.collection_key);
-  t.is(captured.item_key, 'one');
-  t.is(captured.b, 2);
-  t.truthy(captured.at);
+  assert.equal(captured.collection_key, item.collection_key);
+  assert.equal(captured.item_key, 'one');
+  assert.equal(captured.b, 2);
+  assert.ok(captured.at);
 });

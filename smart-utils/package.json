@@ -5,5 +5,8 @@
   "license": "MIT",
   "version": "1.0.0",
   "type": "module",
-  "description": "Dependency-free utility functions for the Smart Environment."
+  "description": "Dependency-free utility functions for the Smart Environment.",
+  "scripts": {
+    "test": "node --test \"**/*.test.js\""
+  }
 }

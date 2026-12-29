@@ -1,8 +1,9 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SourceContentAdapter } from './adapters/_adapter.js';
 import { SmartSource } from './smart_source.js';
 
-test('import forwards params to the source adapter', async t => {
+test('import forwards params to the source adapter', async () => {
   const params = { refresh: true };
   let received_params;
   const source = {
@@ -18,11 +19,11 @@ test('import forwards params to the source adapter', async t => {
 
   await SmartSource.prototype.import.call(source, params);
 
-  t.is(received_params, params);
-  t.false(source._queue_import);
+  assert.equal(received_params, params);
+  assert.equal(source._queue_import, false);
 });
 
-test('source adapter filters persisted links by line before resolving paths', t => {
+test('source adapter filters persisted links by line before resolving paths', () => {
   const resolved_refs = [];
   const item = {
     key: 'Notes/Source.md',
@@ -47,8 +48,8 @@ test('source adapter filters persisted links by line before resolving paths', t 
 
   const outlinks = adapter.get_outlinks([2, 2]);
 
-  t.deepEqual(resolved_refs, ['Two.md']);
-  t.deepEqual(outlinks, [{
+  assert.deepEqual(resolved_refs, ['Two.md']);
+  assert.deepEqual(outlinks, [{
     target: 'Two.md',
     line: 2,
     key: 'Resolved/Two.md',
@@ -57,7 +58,7 @@ test('source adapter filters persisted links by line before resolving paths', t 
   }]);
 });
 
-test('source outlinks getter delegates to the active source adapter', t => {
+test('source outlinks getter delegates to the active source adapter', () => {
   const expected = [{ target: 'Delegated.md' }];
   let received_lines;
   const source = {
@@ -70,7 +71,7 @@ test('source outlinks getter delegates to the active source adapter', t => {
   };
   const outlinks_getter = Object.getOwnPropertyDescriptor(SmartSource.prototype, 'outlinks').get;
 
-  t.is(outlinks_getter.call(source), expected);
-  t.is(received_lines, null);
-  t.false(Object.prototype.hasOwnProperty.call(SmartSource.prototype, 'get_outlinks'));
+  assert.equal(outlinks_getter.call(source), expected);
+  assert.equal(received_lines, null);
+  assert.equal(Object.prototype.hasOwnProperty.call(SmartSource.prototype, 'get_outlinks'), false);
 });

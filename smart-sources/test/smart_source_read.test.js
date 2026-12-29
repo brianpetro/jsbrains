@@ -1,21 +1,22 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartSource } from '../smart_source.js';
 
-test('read preserves default swallowed-error behavior', async t => {
+test('read preserves default swallowed-error behavior', async () => {
   const read_error = new Error('read failed');
   const source = {
     key: 'Notes/Failure.md',
     async use_source_adapter(method, opts) {
-      t.is(method, 'read');
-      t.deepEqual(opts, {});
+      assert.equal(method, 'read');
+      assert.deepEqual(opts, {});
       throw read_error;
     },
   };
 
-  t.is(await SmartSource.prototype.read.call(source), '');
+  assert.equal(await SmartSource.prototype.read.call(source), '');
 });
 
-test('read preserves default nullish-to-empty behavior', async t => {
+test('read preserves default nullish-to-empty behavior', async () => {
   for (const result of [null, undefined]) {
     const source = {
       key: 'Notes/Nullish.md',
@@ -24,16 +25,16 @@ test('read preserves default nullish-to-empty behavior', async t => {
       },
     };
 
-    t.is(await SmartSource.prototype.read.call(source), '');
+    assert.equal(await SmartSource.prototype.read.call(source), '');
   }
 });
 
-test('read throw_on_error preserves empty content and consumes the control option', async t => {
+test('read throw_on_error preserves empty content and consumes the control option', async () => {
   let received_opts;
   const source = {
     key: 'Notes/Empty.md',
     async use_source_adapter(method, opts) {
-      t.is(method, 'read');
+      assert.equal(method, 'read');
       received_opts = opts;
       return '';
     },
@@ -44,11 +45,11 @@ test('read throw_on_error preserves empty content and consumes the control optio
     render_output: true,
   });
 
-  t.is(result, '');
-  t.deepEqual(received_opts, { render_output: true });
+  assert.equal(result, '');
+  assert.deepEqual(received_opts, { render_output: true });
 });
 
-test('read throw_on_error rethrows adapter failures', async t => {
+test('read throw_on_error rethrows adapter failures', async () => {
   const read_error = new Error('read failed');
   const source = {
     key: 'Notes/Failure.md',
@@ -57,16 +58,14 @@ test('read throw_on_error rethrows adapter failures', async t => {
     },
   };
 
-  const error = await t.throwsAsync(() => {
+  await assert.rejects(() => {
     return SmartSource.prototype.read.call(source, {
       throw_on_error: true,
     });
-  });
-
-  t.is(error, read_error);
+  }, err => err === read_error);
 });
 
-test('read throw_on_error treats nullish adapter results as failures', async t => {
+test('read throw_on_error treats nullish adapter results as failures', async () => {
   for (const result of [null, undefined]) {
     const source = {
       key: 'Notes/Nullish.md',
@@ -75,7 +74,7 @@ test('read throw_on_error treats nullish adapter results as failures', async t =
       },
     };
 
-    await t.throwsAsync(
+    await assert.rejects(
       () => SmartSource.prototype.read.call(source, {
         throw_on_error: true,
       }),

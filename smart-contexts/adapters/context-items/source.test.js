@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SourceContextItemAdapter } from './source.js';
 
 const create_adapter = (source) => {
@@ -14,7 +15,7 @@ const create_adapter = (source) => {
   });
 };
 
-test('source adapter preserves existing empty source text', async (t) => {
+test('source adapter preserves existing empty source text', async () => {
   let received_opts;
   const adapter = create_adapter({
     is_gone: false,
@@ -24,12 +25,12 @@ test('source adapter preserves existing empty source text', async (t) => {
     },
   });
 
-  t.is(await adapter.get_text(), '');
-  t.deepEqual(received_opts, { throw_on_error: true });
+  assert.equal(await adapter.get_text(), '');
+  assert.deepEqual(received_opts, { throw_on_error: true });
 });
 
-test('source adapter preserves missing and gone source fallback', async (t) => {
-  t.is(await create_adapter(null).get_text(), 'MISSING SOURCE');
+test('source adapter preserves missing and gone source fallback', async () => {
+  assert.equal(await create_adapter(null).get_text(), 'MISSING SOURCE');
 
   let read_calls = 0;
   const gone_adapter = create_adapter({
@@ -40,11 +41,11 @@ test('source adapter preserves missing and gone source fallback', async (t) => {
     },
   });
 
-  t.is(await gone_adapter.get_text(), 'MISSING SOURCE');
-  t.is(read_calls, 0);
+  assert.equal(await gone_adapter.get_text(), 'MISSING SOURCE');
+  assert.equal(read_calls, 0);
 });
 
-test('source adapter maps nullish strict read results to read error', async (t) => {
+test('source adapter maps nullish strict read results to read error', async () => {
   for (const missing_value of [null, undefined]) {
     const adapter = create_adapter({
       is_gone: false,
@@ -53,7 +54,7 @@ test('source adapter maps nullish strict read results to read error', async (t) 
       },
     });
 
-    t.is(await adapter.get_text(), 'ERROR READING SOURCE');
+    assert.equal(await adapter.get_text(), 'ERROR READING SOURCE');
   }
 
   const content_adapter = create_adapter({
@@ -63,10 +64,10 @@ test('source adapter maps nullish strict read results to read error', async (t) 
     },
   });
 
-  t.is(await content_adapter.get_text(), '# Existing');
+  assert.equal(await content_adapter.get_text(), '# Existing');
 });
 
-test('source adapter maps strict read failures to read error', async (t) => {
+test('source adapter maps strict read failures to read error', async () => {
   let received_opts;
   const adapter = create_adapter({
     is_gone: false,
@@ -76,15 +77,15 @@ test('source adapter maps strict read failures to read error', async (t) => {
     },
   });
 
-  t.is(await adapter.get_text(), 'ERROR READING SOURCE');
-  t.deepEqual(received_opts, { throw_on_error: true });
+  assert.equal(await adapter.get_text(), 'ERROR READING SOURCE');
+  assert.deepEqual(received_opts, { throw_on_error: true });
 });
 
-test('strict text output propagates source failures without changing legacy diagnostics', async t => {
-  await t.throwsAsync(() => create_adapter(null).get_text({ throw_on_error: true }), { message: /Source not found/ });
+test('strict text output propagates source failures without changing legacy diagnostics', async () => {
+  await assert.rejects(() => create_adapter(null).get_text({ throw_on_error: true }), { message: /Source not found/ });
   const failed = create_adapter({ read: async () => { throw new Error('Read failed'); } });
-  t.is(await failed.get_text(), 'ERROR READING SOURCE');
-  await t.throwsAsync(() => failed.get_text({ throw_on_error: true }), { message: 'Read failed' });
-  await t.throwsAsync(() => create_adapter({ read: async () => null }).get_text({ throw_on_error: true }), { message: /Unable to read source/ });
-  t.is(await create_adapter({ read: async () => '' }).get_text({ throw_on_error: true }), '');
+  assert.equal(await failed.get_text(), 'ERROR READING SOURCE');
+  await assert.rejects(() => failed.get_text({ throw_on_error: true }), { message: 'Read failed' });
+  await assert.rejects(() => create_adapter({ read: async () => null }).get_text({ throw_on_error: true }), { message: /Unable to read source/ });
+  assert.equal(await create_adapter({ read: async () => '' }).get_text({ throw_on_error: true }), '');
 });

@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartCompletion } from './smart_completion.js';
 
 // minimal environment stub for CollectionItem
@@ -16,7 +17,7 @@ const make_env = () => ({
   },
 });
 
-test('response getter reflects response_i index', t => {
+test('response getter reflects response_i index', () => {
   const env = make_env();
   const item = new SmartCompletion(env, {
     completion: {
@@ -27,10 +28,10 @@ test('response getter reflects response_i index', t => {
     }
   });
 
-  t.is(item.response.text, 'first');
-  t.is(item.response_text, 'first');
+  assert.equal(item.response.text, 'first');
+  assert.equal(item.response_text, 'first');
 
   item.response_i = 1;
-  t.is(item.response.text, 'second');
-  t.is(item.response_text, 'second');
+  assert.equal(item.response.text, 'second');
+  assert.equal(item.response_text, 'second');
 });

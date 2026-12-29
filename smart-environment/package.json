@@ -14,7 +14,7 @@
     "url": "https://github.com/brianpetro/jsbrains/issues"
   },
   "scripts": {
-    "test": "npx ava --verbose"
+    "test": "node --test \"**/*.test.js\""
   },
   "homepage": "https://jsbrains.org",
   "dependencies": {

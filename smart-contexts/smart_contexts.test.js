@@ -1,7 +1,8 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartContexts } from './smart_contexts.js';
 
-test('process_load_queue migrates legacy rows merged into existing items', async (t) => {
+test('process_load_queue migrates legacy rows merged into existing items', async () => {
   const item = {
     data: {
       context_items: {},
@@ -28,17 +29,17 @@ test('process_load_queue migrates legacy rows merged into existing items', async
 
   await SmartContexts.prototype.process_load_queue.call(scope);
 
-  t.false('notes/a.md' in item.data.context_items);
-  t.like(item.data.exclusions['notes/a.md'], {
+  assert.equal('notes/a.md' in item.data.context_items, false);
+  assert.partialDeepStrictEqual(item.data.exclusions['notes/a.md'], {
     key: 'notes/a.md',
     kind: 'source',
     source_path: 'notes/a.md',
     exclude: true,
   });
-  t.is(item.queue_save_calls, 1);
+  assert.equal(item.queue_save_calls, 1);
 });
 
-test('process_load_queue does not queue unchanged contexts', async (t) => {
+test('process_load_queue does not queue unchanged contexts', async () => {
   const item = {
     data: {
       context_items: {
@@ -64,5 +65,5 @@ test('process_load_queue does not queue unchanged contexts', async (t) => {
 
   await SmartContexts.prototype.process_load_queue.call(scope);
 
-  t.is(item.queue_save_calls, 0);
+  assert.equal(item.queue_save_calls, 0);
 });

@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import {
   is_action_scope_compatible,
   get_scope_env,
@@ -14,22 +15,22 @@ function create_env(actions = {}) {
   };
 }
 
-test('get_scope_env returns a Smart Environment scope', (t) => {
+test('get_scope_env returns a Smart Environment scope', () => {
   const env = create_env();
 
-  t.is(get_scope_env(env), env);
+  assert.equal(get_scope_env(env), env);
 });
 
-test('get_scope_env resolves collection and item scopes', (t) => {
+test('get_scope_env resolves collection and item scopes', () => {
   const env = create_env();
   const collection = { env };
   const item = { env };
 
-  t.is(get_scope_env(collection), env);
-  t.is(get_scope_env(item), env);
+  assert.equal(get_scope_env(collection), env);
+  assert.equal(get_scope_env(item), env);
 });
 
-test('get_scope_env resolves an inherited environment getter', (t) => {
+test('get_scope_env resolves an inherited environment getter', () => {
   const env = create_env();
   const scope = Object.create({
     get env() {
@@ -37,16 +38,13 @@ test('get_scope_env resolves an inherited environment getter', (t) => {
     },
   });
 
-  t.is(get_scope_env(scope), env);
+  assert.equal(get_scope_env(scope), env);
 });
 
-test('get_scope_env rejects invalid scopes without falling back', (t) => {
-  t.throws(
+test('get_scope_env rejects invalid scopes without falling back', () => {
+  assert.throws(
     () => get_scope_env(null),
-    {
-      instanceOf: TypeError,
-      message: 'Action scope must be an object.',
-    },
+    error => error instanceof TypeError && error.message === 'Action scope must be an object.',
   );
 
   const scope = {
@@ -56,17 +54,13 @@ test('get_scope_env rejects invalid scopes without falling back', (t) => {
     },
   };
 
-  t.throws(
+  assert.throws(
     () => get_scope_env(scope),
-    {
-      instanceOf: TypeError,
-      message:
-        'Action scope must be a SmartEnv or expose one through scope.env.',
-    },
+    error => error instanceof TypeError && error.message === 'Action scope must be a SmartEnv or expose one through scope.env.',
   );
 });
 
-test('resolve_action_scope resolves canonical environment, collection, and item scopes', (t) => {
+test('resolve_action_scope resolves canonical environment, collection, and item scopes', () => {
   const env = create_env();
   const collection = {
     env,
@@ -83,7 +77,7 @@ test('resolve_action_scope resolves canonical environment, collection, and item 
   };
   env.smart_items = collection;
 
-  t.is(
+  assert.equal(
     resolve_action_scope(env, 'env_action', {
       action_scope: {
         type: 'env',
@@ -91,7 +85,7 @@ test('resolve_action_scope resolves canonical environment, collection, and item 
     }),
     env,
   );
-  t.is(
+  assert.equal(
     resolve_action_scope(env, 'collection_action', {
       action_scope: {
         type: 'collection',
@@ -100,7 +94,7 @@ test('resolve_action_scope resolves canonical environment, collection, and item 
     }),
     collection,
   );
-  t.is(
+  assert.equal(
     resolve_action_scope(env, 'item_action', {
       action_scope: {
         type: 'item',
@@ -112,7 +106,7 @@ test('resolve_action_scope resolves canonical environment, collection, and item 
     }),
     item,
   );
-  t.is(
+  assert.equal(
     resolve_action_scope(env, 'missing_item', {
       action_scope: {
         type: 'item',
@@ -126,16 +120,16 @@ test('resolve_action_scope resolves canonical environment, collection, and item 
   );
 });
 
-test('resolve_action_scope defaults an undeclared scope to the environment', (t) => {
+test('resolve_action_scope defaults an undeclared scope to the environment', () => {
   const env = create_env();
 
-  t.is(
+  assert.equal(
     resolve_action_scope(env, 'default_action', {}),
     env,
   );
 });
 
-test('is_action_scope_compatible checks exact ownership and declared compatibility', (t) => {
+test('is_action_scope_compatible checks exact ownership and declared compatibility', () => {
   const env = create_env();
   const collection = {
     env,
@@ -154,107 +148,92 @@ test('is_action_scope_compatible checks exact ownership and declared compatibili
   const foreign_env = create_env();
   env.smart_items = collection;
 
-  t.true(is_action_scope_compatible(env, undefined, env));
-  t.true(is_action_scope_compatible(env, undefined, collection));
-  t.true(is_action_scope_compatible(env, {
+  assert.equal(is_action_scope_compatible(env, undefined, env), true);
+  assert.equal(is_action_scope_compatible(env, undefined, collection), true);
+  assert.equal(is_action_scope_compatible(env, {
     type: 'env',
-  }, env));
-  t.false(is_action_scope_compatible(env, {
+  }, env), true);
+  assert.equal(is_action_scope_compatible(env, {
     type: 'env',
-  }, collection));
-  t.true(is_action_scope_compatible(env, {
+  }, collection), false);
+  assert.equal(is_action_scope_compatible(env, {
     type: 'collection',
     collection_key: 'smart_items',
-  }, collection));
-  t.false(is_action_scope_compatible(env, {
+  }, collection), true);
+  assert.equal(is_action_scope_compatible(env, {
     type: 'collection',
     collection_key: 'smart_items',
-  }, wrong_collection));
-  t.true(is_action_scope_compatible(env, {
+  }, wrong_collection), false);
+  assert.equal(is_action_scope_compatible(env, {
     type: 'item',
     collection_key: 'smart_items',
     item_arg: 'item_key',
-  }, item));
-  t.false(is_action_scope_compatible(env, {
+  }, item), true);
+  assert.equal(is_action_scope_compatible(env, {
     type: 'item',
     collection_key: 'smart_items',
     item_arg: 'item_key',
-  }, wrong_item));
-  t.false(is_action_scope_compatible(env, {
+  }, wrong_item), false);
+  assert.equal(is_action_scope_compatible(env, {
     type: 'item',
     collection_key: 'missing_items',
     item_arg: 'item_key',
   }, {
     env,
-  }));
-  t.false(is_action_scope_compatible(env, undefined, {
+  }), false);
+  assert.equal(is_action_scope_compatible(env, undefined, {
     env: foreign_env,
-  }));
-  t.false(is_action_scope_compatible(env, undefined, null));
+  }), false);
+  assert.equal(is_action_scope_compatible(env, undefined, null), false);
 });
 
-test('portable action scope helpers reject invalid declarations', (t) => {
+test('portable action scope helpers reject invalid declarations', () => {
   const env = create_env();
 
-  t.throws(
+  assert.throws(
     () => resolve_action_scope(env, 'invalid', {
       action_scope: {
         type: 'item',
         collection_key: 'smart_items',
       },
     }),
-    {
-      instanceOf: TypeError,
-      message: 'Invalid action_scope item_arg for action: invalid',
-    },
+    error => error instanceof TypeError && error.message === 'Invalid action_scope item_arg for action: invalid',
   );
-  t.throws(
+  assert.throws(
     () => is_action_scope_compatible(env, {
       type: 'unknown',
     }, null),
-    {
-      instanceOf: TypeError,
-      message: 'Invalid action_scope type',
-    },
+    error => error instanceof TypeError && error.message === 'Invalid action_scope type',
   );
 });
 
-test('run_action_entry rejects an invalid action key', (t) => {
+test('run_action_entry rejects an invalid action key', () => {
   const env = create_env();
 
-  t.throws(
+  assert.throws(
     () => run_action_entry(env, null),
-    {
-      instanceOf: TypeError,
-      message: 'Action key must be a non-empty string.',
-    },
+    error => error instanceof TypeError && error.message === 'Action key must be a non-empty string.',
   );
-  t.throws(
+  assert.throws(
     () => run_action_entry(env, '   '),
-    {
-      instanceOf: TypeError,
-      message: 'Action key must be a non-empty string.',
-    },
+    error => error instanceof TypeError && error.message === 'Action key must be a non-empty string.',
   );
 });
 
-test('run_action_entry rejects invalid params', (t) => {
+test('run_action_entry rejects invalid params', () => {
   const env = create_env({
     test: {
       action() {},
     },
   });
 
-  t.throws(
+  assert.throws(
     () => run_action_entry(env, 'test', []),
-    {
-      instanceOf: TypeError,
-      message: 'Action params must be an object.',
-    },
+    error => error instanceof TypeError && error.message === 'Action params must be an object.',
   );
 });
 
-test('run_action_entry binds the configured action to the exact scope', async (t) => {
+test('run_action_entry binds the configured action to the exact scope', async () => {
   let action_this;
   let action_params;
   const result = { ok: true };
@@ -282,19 +261,19 @@ test('run_action_entry binds the configured action to the exact scope', async (t
     },
   );
 
-  t.is(action_this, scope);
-  t.deepEqual(action_params, {
+  assert.equal(action_this, scope);
+  assert.deepEqual(action_params, {
     value: 1,
     event_source: 'adapter',
   });
-  t.deepEqual(params, {
+  assert.deepEqual(params, {
     value: 1,
     event_source: 'caller',
   });
-  t.is(actual_result, result);
+  assert.equal(actual_result, result);
 });
 
-test('run_action_entry preserves synchronous return values', (t) => {
+test('run_action_entry preserves synchronous return values', () => {
   const expected = { ok: true };
   const env = create_env({
     test: {
@@ -306,11 +285,11 @@ test('run_action_entry preserves synchronous return values', (t) => {
 
   const actual = run_action_entry(env, 'test');
 
-  t.is(actual, expected);
-  t.false(actual instanceof Promise);
+  assert.equal(actual, expected);
+  assert.equal(actual instanceof Promise, false);
 });
 
-test('run_action_entry preserves action promises without awaiting them', async (t) => {
+test('run_action_entry preserves action promises without awaiting them', async () => {
   const expected = { ok: true };
   const env = create_env({
     test: {
@@ -322,11 +301,11 @@ test('run_action_entry preserves action promises without awaiting them', async (
 
   const actual = run_action_entry(env, 'test');
 
-  t.true(actual instanceof Promise);
-  t.is(await actual, expected);
+  assert.equal(actual instanceof Promise, true);
+  assert.equal(await actual, expected);
 });
 
-test('run_action_entry prefers the scoped action proxy', async (t) => {
+test('run_action_entry prefers the scoped action proxy', async () => {
   let fallback_call_count = 0;
   let scoped_action_this;
   const scoped_result = { source: 'scope.actions' };
@@ -347,25 +326,25 @@ test('run_action_entry prefers the scoped action proxy', async (t) => {
 
   const actual_result = await run_action_entry(scope, 'test');
 
-  t.is(fallback_call_count, 0);
-  t.is(scoped_action_this, scope);
-  t.is(actual_result, scoped_result);
+  assert.equal(fallback_call_count, 0);
+  assert.equal(scoped_action_this, scope);
+  assert.equal(actual_result, scoped_result);
 });
 
-test('run_action_entry reports missing and non-callable actions', (t) => {
+test('run_action_entry reports missing and non-callable actions', () => {
   const env = create_env({
     invalid: {
       action: null,
     },
   });
 
-  t.throws(
+  assert.throws(
     () => run_action_entry(env, 'missing'),
     {
       message: 'Action not found: missing',
     },
   );
-  t.throws(
+  assert.throws(
     () => run_action_entry(env, 'invalid'),
     {
       message: 'Action is not callable: invalid',
@@ -373,7 +352,7 @@ test('run_action_entry reports missing and non-callable actions', (t) => {
   );
 });
 
-test('run_action_entry preserves the original action error', (t) => {
+test('run_action_entry preserves the original action error', () => {
   const expected_error = new Error('Action failed');
   const env = create_env({
     test: {
@@ -383,9 +362,8 @@ test('run_action_entry preserves the original action error', (t) => {
     },
   });
 
-  const actual_error = t.throws(
+  assert.throws(
     () => run_action_entry(env, 'test'),
+    err => err === expected_error,
   );
-
-  t.is(actual_error, expected_error);
 });

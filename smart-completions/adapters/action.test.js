@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { ActionCompletionAdapter, convert_openapi_to_tools } from '../adapters/action.js';
 
 /**
@@ -50,7 +51,7 @@ function create_test_action_item(key) {
   };
 }
 
-test('ActionCompletionAdapter - end-to-end', async t => {
+test('ActionCompletionAdapter - end-to-end', async () => {
   // Prepare environment
   const env = {
     smart_actions: {
@@ -96,12 +97,12 @@ test('ActionCompletionAdapter - end-to-end', async t => {
 
   // to_request should insert the ephemeral tools
   await adapter.to_request();
-  t.truthy(item.data.completion.request.tools, 'Tools should be inserted');
-  t.truthy(item.data.actions.my_test_action, 'Action key should be set to true before completion');
+  assert.ok(item.data.completion.request.tools, 'Tools should be inserted');
+  assert.ok(item.data.actions.my_test_action, 'Action key should be set to true before completion');
 
   // from_response should parse the tool_call arguments and run the action
   await adapter.from_response();
-  t.is(
+  assert.equal(
     item.data.actions.my_test_action,
     'Result for key=my_test_action, args={"msg":"hello","extra":10}',
     'Result from action.run() should be stored in data.actions'

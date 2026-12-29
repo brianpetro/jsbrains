@@ -1,13 +1,7 @@
-import test from 'ava';
-import { load_test_env } from './_env.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartRankModel } from '../smart_rank_model.js';
 import { SmartRankTransformersAdapter } from '../adapters/transformers.js';
-
-test.before(async t => {
-  await load_test_env(t);
-  // Initialize test models
-  t.context.models = {};
-});
 
 const query = "Organic skincare products for sensitive skin";
 const documents = [
@@ -32,35 +26,22 @@ const docs2 = [
 ];
 const expected_top2 = "Washington, D.C. (also known as simply Washington or D.C., and officially as the District of Columbia) is the capital of the United States. It is a federal district.";
 
-async function get_or_create_model(t, model_key, opts = {}) {
-  const cache_key = `${model_key}${opts.quantized ? '_quantized' : ''}`;
-  if (!t.context.models[cache_key]) {
-    t.context.models[cache_key] = new SmartRankModel({
-      adapters: { transformers: SmartRankTransformersAdapter },
-      settings: {
-        adapter: 'transformers',
-        model_key,
-        ...opts
-      },
-    });
-    await t.context.models[cache_key].adapter.load();
-  }
-  return t.context.models[cache_key];
-}
-
-async function test_model(t, model_key, opts = {}) {
-  t.timeout(30000);
-  const model = await get_or_create_model(t, model_key, opts);
+async function test_model(model_key, opts = {}) {
+  const model = new SmartRankModel({
+    adapters: { transformers: SmartRankTransformersAdapter },
+    settings: { adapter: 'transformers', model_key, ...opts },
+  });
+  await model.adapter.load();
 
   // Test skincare ranking
   const response = await model.rank(query, documents, { return_documents: true, top_k: 10 });
   // console.log({response});
-  t.is(documents[response[0].index], expected_top, 'The top document should correctly identify the most relevant skincare document');
+  assert.equal(documents[response[0].index], expected_top, 'The top document should correctly identify the most relevant skincare document');
   
   // Test capital city ranking
   const response2 = await model.rank(query2, docs2, { return_documents: true, top_k: 10 });
   // console.log({response2});
-  t.is(docs2[response2[0].index], expected_top2, 'The top document should correctly identify Washington, D.C. as the capital');
+  assert.equal(docs2[response2[0].index], expected_top2, 'The top document should correctly identify Washington, D.C. as the capital');
 }
 
 // Test cases for different models
@@ -86,15 +67,7 @@ const test_cases = [
 
 // Generate test cases dynamically
 for (const test_case of test_cases) {
-  test.serial(`${test_case.name} rank function returns expected results`, async t => {
-    await test_model(t, test_case.model_key, test_case.opts || {});
+  test(`${test_case.name} rank function returns expected results`, { timeout: 30000 }, async () => {
+    await test_model(test_case.model_key, test_case.opts || {});
   });
 }
-
-// Clean up models after all tests
-test.after.always(t => {
-  // Clean up any resources if needed
-  t.context.models = {};
-});
-
-

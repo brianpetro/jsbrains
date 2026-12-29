@@ -1,7 +1,8 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { parse_markdown_blocks } from "./markdown.js";
 
-test('convert markdown with complex heading structures to flat JS object', t => {
+test('convert markdown with complex heading structures to flat JS object', () => {
   const markdown = `# Top-Level Heading
 
 ### Level 3 Heading (Skipping Level 2)
@@ -88,11 +89,11 @@ In this case, \`#Another Top-Level Heading[2]\`. No \`#\` separates the heading 
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
 
-test('convert markdown with headings without subheadings to flat JS object', t => {
+test('convert markdown with headings without subheadings to flat JS object', () => {
   const markdown = `# Introduction
 Welcome to the documentation.
 
@@ -112,11 +113,11 @@ Thank you for reading.`;
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
 
-test('convert markdown with deeply nested headings to flat JS object', t => {
+test('convert markdown with deeply nested headings to flat JS object', () => {
   const markdown = `# Chapter 1
 
 ## Section 1.1
@@ -152,10 +153,10 @@ test('convert markdown with deeply nested headings to flat JS object', t => {
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('convert markdown with multiple top-level headings occurrences to flat JS object', t => {
+test('convert markdown with multiple top-level headings occurrences to flat JS object', () => {
   const markdown = `# Overview
 General overview content.
 
@@ -186,11 +187,11 @@ Overview detailed information.
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
 
-test('convert markdown with mixed content (lists and subheadings) to flat JS object', t => {
+test('convert markdown with mixed content (lists and subheadings) to flat JS object', () => {
   const markdown = `# Project
 Introduction to the project.
 
@@ -233,10 +234,10 @@ Final thoughts.`;
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('headings with the same title at different levels with multiple blank lines between them', t => {
+test('headings with the same title at different levels with multiple blank lines between them', () => {
   const markdown = `# Heading
 Content under heading.
 
@@ -259,10 +260,10 @@ Content under second occurrence of top-level heading.
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('content not under any heading', t => {
+test('content not under any heading', () => {
   const markdown = `This is some introductory text.
 
 # Heading One
@@ -276,10 +277,10 @@ Content under heading one
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('should handle frontmatter as special heading', t => {
+test('should handle frontmatter as special heading', () => {
   const markdown = `---
 tags: tags1, tags2, tags3
 author: somebody
@@ -299,10 +300,10 @@ Content under heading one
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('should not mistake --- for frontmatter if not at beginning of file', t => {
+test('should not mistake --- for frontmatter if not at beginning of file', () => {
   const markdown = `Some introductory text.
 # Heading One
 Content under heading one
@@ -324,10 +325,10 @@ Final text after second line separator
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('content prior to first heading with list items', t => {
+test('content prior to first heading with list items', () => {
   const markdown = `- list item one
 - list item two
 
@@ -344,9 +345,9 @@ Content under heading one
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
-test('content prior to first heading with multiple nested list items', t => {
+test('content prior to first heading with multiple nested list items', () => {
   const markdown = `non-list-non-heading-content
 - list item one
   - nested list item one
@@ -368,10 +369,10 @@ Content under heading one
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('should handle code blocks', t => {
+test('should handle code blocks', () => {
   const markdown = `# Heading
 Some text
 
@@ -391,10 +392,10 @@ Some text
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('heading wrapped in quotes should be treated as normal heading', t => {
+test('heading wrapped in quotes should be treated as normal heading', () => {
   const markdown = `# "Heading"
 Content under heading.
 `;
@@ -405,10 +406,10 @@ Content under heading.
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('headings within code-blocks should be ignored', t => {
+test('headings within code-blocks should be ignored', () => {
   const markdown = `\`\`\`
 # Heading
 Content under heading.
@@ -420,26 +421,26 @@ Content under heading.
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
 for (const newline of ['\n', '\r\n']) {
-  test(`tilde fences keep example headings inside their real block ${JSON.stringify(newline)}`, t => {
+  test(`tilde fences keep example headings inside their real block ${JSON.stringify(newline)}`, () => {
     const markdown = ['# Actual', '~~~md', '# Phantom', 'example body', '~~~', '# Tail', 'keep this', ''].join(newline);
     const { blocks, task_lines, codeblock_ranges } = parse_markdown_blocks(markdown);
-    t.deepEqual(blocks, {
+    assert.deepEqual(blocks, {
       '#Actual': [1, 5],
       '#Actual#{1}': [2, 5],
       '#Tail': [6, 8],
       '#Tail#{1}': [7, 8],
     });
-    t.deepEqual(task_lines, []);
-    t.deepEqual(codeblock_ranges, [[2, 5]]);
+    assert.deepEqual(task_lines, []);
+    assert.deepEqual(codeblock_ranges, [[2, 5]]);
   });
 }
 
 for (const fence of ['`', '~']) {
-  test(`${fence} fences require a matching type, sufficient length, and an otherwise empty closer`, t => {
+  test(`${fence} fences require a matching type, sufficient length, and an otherwise empty closer`, () => {
     const other_fence = fence === '`' ? '~' : '`';
     const markdown = [
       '# Actual', `${fence.repeat(4)}md`, '# Opening', '- [ ] example task',
@@ -448,41 +449,41 @@ for (const fence of ['`', '~']) {
       '# Tail', '- [ ] keep', '',
     ].join('\n');
     const { blocks, task_lines, tasks, codeblock_ranges } = parse_markdown_blocks(markdown);
-    t.deepEqual(blocks, {
+    assert.deepEqual(blocks, {
       '#Actual': [1, 11],
       '#Actual#{1}': [2, 11],
       '#Tail': [12, 14],
       '#Tail#{1}': [13, 14],
     });
-    t.deepEqual(task_lines, [13]);
-    t.deepEqual(tasks, { incomplete: { all: [13], top: [13] } });
-    t.deepEqual(codeblock_ranges, [[2, 11]]);
+    assert.deepEqual(task_lines, [13]);
+    assert.deepEqual(tasks, { incomplete: { all: [13], top: [13] } });
+    assert.deepEqual(codeblock_ranges, [[2, 11]]);
   });
 }
 
-test('codeblock ranges respect a zero start_index', t => {
+test('codeblock ranges respect a zero start_index', () => {
   const markdown = ['```', '# Phantom', '```', '# Tail', 'keep'].join('\r\n');
   const { blocks, codeblock_ranges } = parse_markdown_blocks(markdown, { start_index: 0 });
-  t.deepEqual(blocks, { '#': [0, 2], '#Tail': [3, 4], '#Tail#{1}': [4, 4] });
-  t.deepEqual(codeblock_ranges, [[0, 2]]);
+  assert.deepEqual(blocks, { '#': [0, 2], '#Tail': [3, 4], '#Tail#{1}': [4, 4] });
+  assert.deepEqual(codeblock_ranges, [[0, 2]]);
 });
 
-test('an unclosed fence retains its code range through the final line', t => {
+test('an unclosed fence retains its code range through the final line', () => {
   const markdown = ['# Actual', '````md', '# Phantom', '```', '- [ ] hidden'].join('\n');
   const { blocks, task_lines, codeblock_ranges } = parse_markdown_blocks(markdown);
-  t.deepEqual(blocks, { '#Actual': [1, 5], '#Actual#{1}': [2, 5] });
-  t.deepEqual(task_lines, []);
-  t.deepEqual(codeblock_ranges, [[2, 5]]);
+  assert.deepEqual(blocks, { '#Actual': [1, 5], '#Actual#{1}': [2, 5] });
+  assert.deepEqual(task_lines, []);
+  assert.deepEqual(codeblock_ranges, [[2, 5]]);
 });
 
-test('a backtick in the opening info string does not start a fence', t => {
+test('a backtick in the opening info string does not start a fence', () => {
   const markdown = ['```lang`example`', '# Visible', 'text'].join('\n');
   const { blocks, codeblock_ranges } = parse_markdown_blocks(markdown);
-  t.deepEqual(blocks, { '#': [1, 1], '#Visible': [2, 3], '#Visible#{1}': [3, 3] });
-  t.deepEqual(codeblock_ranges, []);
+  assert.deepEqual(blocks, { '#': [1, 1], '#Visible': [2, 3], '#Visible#{1}': [3, 3] });
+  assert.deepEqual(codeblock_ranges, []);
 });
 
-test('should handle nested list items with line break between items', t => {
+test('should handle nested list items with line break between items', () => {
   const markdown = `# Heading
 - parent list item one
 
@@ -519,10 +520,10 @@ test('should handle nested list items with line break between items', t => {
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('should include paragraph text in sub-block if would have adjacent list items blocks', t => {
+test('should include paragraph text in sub-block if would have adjacent list items blocks', () => {
   const markdown = `### Lorem Ipsum
 
 Dolor Sit Amet
@@ -557,10 +558,10 @@ Dolor Sit Amet
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('headings with the same title at different levels with multiple blank lines between them SHOULD WORK WITH H5', t => {
+test('headings with the same title at different levels with multiple blank lines between them SHOULD WORK WITH H5', () => {
   const markdown = `##### Heading
 Content under heading.
 
@@ -583,11 +584,11 @@ Content under second occurrence of top-level heading.
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
 
-test('respects start_index argument', t => {
+test('respects start_index argument', () => {
   const markdown = `non-list-non-heading-content
 - list item one
   - nested list item one
@@ -609,10 +610,10 @@ Content under heading one
   };
 
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown, {start_index: 0});
-  t.deepEqual(result, expected);
+  assert.deepEqual(result, expected);
 });
 
-test('opts.line_keys uses the first three longest words of line in block path key instead of {n} for list-item blocks', t => {
+test('opts.line_keys uses the first three longest words of line in block path key instead of {n} for list-item blocks', () => {
   const markdown = `# Heading
 - [ ] the longest list item one
   - sublist item one
@@ -628,12 +629,12 @@ test('opts.line_keys uses the first three longest words of line in block path ke
     "#Heading#list item two": [4, 5],
     "#Heading#non-sensical extremely sophisticated": [6, 7]
   };
-  t.deepEqual(result, expected);
-  t.deepEqual(task_lines, [2]);
+  assert.deepEqual(result, expected);
+  assert.deepEqual(task_lines, [2]);
 });
 
-test('task_lines captures markdown tasks', t => {
+test('task_lines captures markdown tasks', () => {
   const markdown = `# Heading\n- [ ] todo\ntext\n- [x] done`;
   const {blocks: result, task_lines} = parse_markdown_blocks(markdown);
-  t.deepEqual(task_lines, [2, 4]);
+  assert.deepEqual(task_lines, [2, 4]);
 });

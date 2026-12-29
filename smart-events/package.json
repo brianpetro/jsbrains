@@ -5,5 +5,8 @@
   "license": "MIT",
   "version": "1.0.0",
   "type": "module",
-  "description": "Zero-dependency event bus for the Smart Environment."
+  "description": "Zero-dependency event bus for the Smart Environment.",
+  "scripts": {
+    "test": "node --test \"**/*.test.js\""
+  }
 }

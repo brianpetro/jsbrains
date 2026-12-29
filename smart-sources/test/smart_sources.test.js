@@ -1,7 +1,8 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartSources } from '../smart_sources.js';
 
-test('update_links_map replaces only one source contribution', t => {
+test('update_links_map replaces only one source contribution', () => {
   const source = {
     key: 'Bases/Projects.base',
     outlinks: [
@@ -58,16 +59,16 @@ test('update_links_map replaces only one source contribution', t => {
     previous_outlinks,
   );
 
-  t.is(result, links);
-  t.is(collection.links, links);
-  t.is(collection.build_links_map_calls, 0);
-  t.deepEqual(collection.links['Projects/Missing.md'], {
+  assert.equal(result, links);
+  assert.equal(collection.links, links);
+  assert.equal(collection.build_links_map_calls, 0);
+  assert.deepEqual(collection.links['Projects/Missing.md'], {
     'Projects/Other.md': {
       key: 'Projects/Missing.md',
     },
   });
-  t.false('Projects/Removed.md' in collection.links);
-  t.deepEqual(collection.links['Projects/Current.md'], {
+  assert.equal('Projects/Removed.md' in collection.links, false);
+  assert.deepEqual(collection.links['Projects/Current.md'], {
     'Projects/Other.md': {
       key: 'Projects/Current.md',
     },
@@ -76,14 +77,14 @@ test('update_links_map replaces only one source contribution', t => {
       section: 'Current section',
     },
   });
-  t.deepEqual(collection.links['Projects/Unrelated.md'], {
+  assert.deepEqual(collection.links['Projects/Unrelated.md'], {
     'Projects/Other.md': {
       key: 'Projects/Unrelated.md',
     },
   });
 });
 
-test('run_re_import rebuilds links and flushes source and block saves without embeddings', async t => {
+test('run_re_import rebuilds links and flushes source and block saves without embeddings', async () => {
   const calls = [];
   const source = {
     key: 'Notes/Changed.md',
@@ -109,16 +110,16 @@ test('run_re_import rebuilds links and flushes source and block saves without em
 
   await SmartSources.prototype.run_re_import.call(collection);
 
-  t.deepEqual(calls, [
+  assert.deepEqual(calls, [
     'import',
     'links:build',
     'sources:save',
     'blocks:save',
   ]);
-  t.deepEqual(collection.sources_re_import_queue, {});
+  assert.deepEqual(collection.sources_re_import_queue, {});
 });
 
-test('run_re_import excludes deselected blocks with stale queue flags', async t => {
+test('run_re_import excludes deselected blocks with stale queue flags', async () => {
   const parent = {
     key: 'Notes/Changed.md#Parent',
     _queue_embed: true,
@@ -159,12 +160,12 @@ test('run_re_import excludes deselected blocks with stale queue flags', async t 
 
   await SmartSources.prototype.run_re_import.call(collection);
 
-  t.deepEqual(embedded_keys, [child.key]);
-  t.false(parent._queue_embed);
-  t.true(child._queue_embed);
+  assert.deepEqual(embedded_keys, [child.key]);
+  assert.equal(parent._queue_embed, false);
+  assert.equal(child._queue_embed, true);
 });
 
-test('run_re_import processes only its targeted queue when the cached queue is dirty', async t => {
+test('run_re_import processes only its targeted queue when the cached queue is dirty', async () => {
   const source = {
     key: 'Notes/Changed.md',
     should_embed: true,
@@ -215,15 +216,15 @@ test('run_re_import processes only its targeted queue when the cached queue is d
 
   await SmartSources.prototype.run_re_import.call(collection);
 
-  t.is(global_queue_rebuilds, 0);
-  t.deepEqual(embedded_keys, [
+  assert.equal(global_queue_rebuilds, 0);
+  assert.deepEqual(embedded_keys, [
     'Notes/Changed.md',
     'Notes/Changed.md#Block',
   ]);
-  t.false(collection._embed_queue_ready);
+  assert.equal(collection._embed_queue_ready, false);
 });
 
-test('run_re_import serializes overlapping targeted queues', async t => {
+test('run_re_import serializes overlapping targeted queues', async () => {
   let release_first_embed;
   let mark_first_embed_started;
   const first_embed_gate = new Promise((resolve) => {
@@ -311,18 +312,18 @@ test('run_re_import serializes overlapping targeted queues', async t => {
     console.log = original_log;
   }
 
-  t.deepEqual(embedded_queues, [
+  assert.deepEqual(embedded_queues, [
     [source_a.key],
     [source_b.key],
   ]);
-  t.is(max_active_embed_calls, 1);
-  t.is(global_queue_rebuilds, 0);
-  t.deepEqual(collection.sources_re_import_queue, {});
-  t.false(collection._embed_queue_ready);
-  t.is(collection._run_re_import_promise, null);
+  assert.equal(max_active_embed_calls, 1);
+  assert.equal(global_queue_rebuilds, 0);
+  assert.deepEqual(collection.sources_re_import_queue, {});
+  assert.equal(collection._embed_queue_ready, false);
+  assert.equal(collection._run_re_import_promise, null);
 });
 
-test('run_re_import retains a same-source request queued during import', async t => {
+test('run_re_import retains a same-source request queued during import', async () => {
   let import_count = 0;
   const source = {
     key: 'Notes/Changed.md',
@@ -354,11 +355,11 @@ test('run_re_import retains a same-source request queued during import', async t
 
   await SmartSources.prototype.run_re_import.call(collection);
 
-  t.is(import_count, 2);
-  t.deepEqual(collection.sources_re_import_queue, {});
+  assert.equal(import_count, 2);
+  assert.deepEqual(collection.sources_re_import_queue, {});
 });
 
-test('run_re_import dirties its targeted queue when embedding fails', async t => {
+test('run_re_import dirties its targeted queue when embedding fails', async () => {
   const source = {
     key: 'Notes/Changed.md',
     data: {},
@@ -393,13 +394,13 @@ test('run_re_import dirties its targeted queue when embedding fails', async t =>
     },
   };
 
-  await t.throwsAsync(
+  await assert.rejects(
     SmartSources.prototype.run_re_import.call(collection),
     { message: 'embedding failed' },
   );
 
-  t.is(dirty_calls, 1);
-  t.deepEqual(collection._embed_queue, []);
-  t.false(collection._embed_queue_ready);
-  t.is(collection._run_re_import_promise, null);
+  assert.equal(dirty_calls, 1);
+  assert.deepEqual(collection._embed_queue, []);
+  assert.equal(collection._embed_queue_ready, false);
+  assert.equal(collection._run_re_import_promise, null);
 });

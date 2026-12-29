@@ -7,7 +7,7 @@
   "description": "Convenient interface for managing collections of items.",
   "main": "index.js",
   "scripts": {
-    "test": "npx ava --verbose",
+    "test": "node --test \"**/*.test.js\"",
     "typecheck": "npx --yes --package typescript tsc -p tsconfig.checkjs.json"
   },
   "repository": {
@@ -33,14 +33,6 @@
     "smart-utils": "*"
   },
   "devDependencies": {
-    "ava": "^6.3.0",
     "smart-environment": "*"
-  },
-  "ava": {
-    "files": [
-      "test.js",
-      "**/*.test.js",
-      "**/*.*.test.js"
-    ]
   }
 }

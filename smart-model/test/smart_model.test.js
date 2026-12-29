@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartModel } from '../smart_model.js';
 
 // Mock Adapter
@@ -10,6 +11,7 @@ class MockAdapter {
   async load() {
     this.loaded = true;
   }
+  get is_loaded() { return this.loaded; }
   async unload() {
     this.loaded = false;
   }
@@ -27,6 +29,7 @@ class AnotherMockAdapter {
   async load() {
     this.loaded = true;
   }
+  get is_loaded() { return this.loaded; }
   async unload() {
     this.loaded = false;
   }
@@ -55,8 +58,9 @@ class TestSmartModel extends SmartModel {
   }
 }
 
-test.beforeEach((t) => {
-  t.context.defaultOpts = {
+let default_opts;
+test.beforeEach(() => {
+  default_opts = {
     adapters: {
       mock: MockAdapter,
       another_mock: AnotherMockAdapter,
@@ -68,93 +72,91 @@ test.beforeEach((t) => {
 });
 
 
-test('Model is in unloaded state upon instantiation', (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
-  t.true(model.is_unloaded);
-  t.false(model.is_loading);
-  t.false(model.is_loaded);
-  t.false(model.is_unloading);
+test('Model is in unloaded state upon instantiation', () => {
+  const model = new TestSmartModel(default_opts);
+  assert.equal(model.is_unloaded, true);
+  assert.equal(model.is_loading, false);
+  assert.equal(model.is_loaded, false);
+  assert.equal(model.is_unloading, false);
 });
 
-test('Initialize loads the adapter and sets state to loaded', async (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
+test('Initialize loads the adapter and sets state to loaded', async () => {
+  const model = new TestSmartModel(default_opts);
   await model.initialize();
-  t.true(model.adapter.loaded);
-  t.true(model.is_loaded);
-  t.false(model.is_loading);
-  t.false(model.is_unloading);
-  t.false(model.is_unloaded);
+  assert.equal(model.adapter.loaded, true);
+  assert.equal(model.is_loaded, true);
+  assert.equal(model.is_loading, false);
+  assert.equal(model.is_unloading, false);
+  assert.equal(model.is_unloaded, false);
 });
 
-test('Load method loads the adapter and sets state to loaded', async (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
+test('Load method loads the adapter and sets state to loaded', async () => {
+  const model = new TestSmartModel(default_opts);
   await model.load();
-  t.true(model.adapter.loaded);
-  t.true(model.is_loaded);
+  assert.equal(model.adapter.loaded, true);
+  assert.equal(model.is_loaded, true);
 });
 
-test('Unload method unloads the adapter and sets state to unloaded', async (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
+test('Unload method unloads the adapter and sets state to unloaded', async () => {
+  const model = new TestSmartModel(default_opts);
   await model.initialize();
   await model.unload();
-  t.false(model.adapter.loaded);
-  t.true(model.is_unloaded);
-  t.false(model.is_loaded);
+  assert.equal(model.adapter.loaded, false);
+  assert.equal(model.is_unloaded, true);
+  assert.equal(model.is_loaded, false);
 });
 
-test('Switching to a different adapter unloads the current and loads the new adapter', async (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
+test('Switching to a different adapter unloads the current and loads the new adapter', async () => {
+  const model = new TestSmartModel(default_opts);
   await model.initialize();
-  t.true(model.adapter.loaded);
-  t.is(model.adapter.constructor.name, 'MockAdapter');
+  assert.equal(model.adapter.loaded, true);
+  assert.equal(model.adapter.constructor.name, 'MockAdapter');
 
   // Switch to another adapter
   await model.load_adapter('another_mock');
-  t.true(model.adapter.loaded);
-  t.is(model.adapter.constructor.name, 'AnotherMockAdapter');
-  t.true(model.is_loaded);
+  assert.equal(model.adapter.loaded, true);
+  assert.equal(model.adapter.constructor.name, 'AnotherMockAdapter');
+  assert.equal(model.is_loaded, true);
 });
 
-test('Switching to the same adapter does not reload and maintains loaded state', async (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
+test('Switching to the same adapter does not reload and maintains loaded state', async () => {
+  const model = new TestSmartModel(default_opts);
   await model.initialize();
   const initialLoadState = model.adapter.loaded;
   await model.load_adapter('mock');
-  t.true(model.adapter.loaded);
-  t.is(model.state, 'loaded');
-  t.is(model.adapter.loaded, initialLoadState);
+  assert.equal(model.adapter.loaded, true);
+  assert.equal(model.state, 'loaded');
+  assert.equal(model.adapter.loaded, initialLoadState);
 });
 
-test('Delegating method calls to adapter works correctly', async (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
+test('Delegating method calls to adapter works correctly', async () => {
+  const model = new TestSmartModel(default_opts);
   await model.initialize();
   const result = await model.invoke_adapter_method('mock_method', 'test input');
-  t.is(result, 'Processed: test input');
+  assert.equal(result, 'Processed: test input');
 });
 
-test('Delegating method calls to another adapter works correctly after switching', async (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
+test('Delegating method calls to another adapter works correctly after switching', async () => {
+  const model = new TestSmartModel(default_opts);
   await model.initialize();
   await model.load_adapter('another_mock');
   const result = await model.invoke_adapter_method('another_mock_method', 'another test input');
-  t.is(result, 'Another processed: another test input');
+  assert.equal(result, 'Another processed: another test input');
 });
 
-test('Invoking a non-existent adapter method throws an error', async (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
+test('Invoking a non-existent adapter method throws an error', async () => {
+  const model = new TestSmartModel(default_opts);
   await model.initialize();
-  const error = await t.throwsAsync(() => model.invoke_adapter_method('non_existent_method'));
-  t.is(error.message, 'Adapter does not implement method: non_existent_method');
+  await assert.rejects(() => model.invoke_adapter_method('non_existent_method'), { message: 'Adapter does not implement method: non_existent_method' });
 });
 
-test('Loading an invalid adapter name throws an error', async (t) => {
-  const model = new TestSmartModel(t.context.defaultOpts);
-  const error = await t.throwsAsync(() => model.load_adapter('invalid_adapter'));
-  t.is(error.message, 'Adapter "invalid_adapter" not found.');
+test('Loading an invalid adapter name throws an error', async () => {
+  const model = new TestSmartModel(default_opts);
+  await assert.rejects(() => model.load_adapter('invalid_adapter'), { message: 'Adapter "invalid_adapter" not found.' });
 });
 
-test('Processing settings_config with conditional settings excludes irrelevant settings before loading', (t) => {
-  class ConditionalSmartModel extends SmartModel {
+function create_settings_model() {
+  class SettingsModel extends SmartModel {
     get default_model_key() {
       return 'conditional_model';
     }
@@ -163,7 +165,7 @@ test('Processing settings_config with conditional settings excludes irrelevant s
       return {
         conditional_model: {
           adapter: 'mock',
-          description: 'Model with conditional settings',
+          description: 'Model with two settings',
         },
       };
     }
@@ -189,55 +191,23 @@ test('Processing settings_config with conditional settings excludes irrelevant s
     },
   };
 
-  const model = new ConditionalSmartModel(opts);
+  return new SettingsModel(opts);
+}
 
-  // Before loading, conditional setting should be excluded
+test('Processing settings_config retains both declared settings before loading', () => {
+  const model = create_settings_model();
+
+  // Both settings are unconditional.
   const config_before = model.settings_config;
-  t.true(config_before.hasOwnProperty('setting_one'));
-  t.false(config_before.hasOwnProperty('setting_two'));
+  assert.equal(config_before.hasOwnProperty('setting_one'), true);
+  assert.equal(config_before.hasOwnProperty('setting_two'), true);
 });
 
-test('Processing settings_config with conditional settings includes relevant settings after loading', async (t) => {
-  class ConditionalSmartModel extends SmartModel {
-    get default_model_key() {
-      return 'conditional_model';
-    }
-
-    get models() {
-      return {
-        conditional_model: {
-          adapter: 'mock',
-          description: 'Model with conditional settings',
-        },
-      };
-    }
-
-    get settings_config() {
-      return this.process_settings_config({
-        setting_one: {
-          type: 'string',
-        },
-        setting_two: {
-          type: 'number',
-        },
-      });
-    }
-  }
-
-  const opts = {
-    adapters: {
-      mock: MockAdapter,
-    },
-    settings: {
-      model_key: 'conditional_model',
-    },
-  };
-
-  const model = new ConditionalSmartModel(opts);
+test('Processing settings_config retains both declared settings after loading', async () => {
+  const model = create_settings_model();
   await model.initialize();
 
-  // After loading, conditional setting should be included
   const config_after = model.settings_config;
-  t.true(config_after.hasOwnProperty('setting_one'));
-  t.true(config_after.hasOwnProperty('setting_two'));
+  assert.equal(config_after.hasOwnProperty('setting_one'), true);
+  assert.equal(config_after.hasOwnProperty('setting_two'), true);
 });

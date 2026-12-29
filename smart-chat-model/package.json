@@ -7,7 +7,7 @@
   "description": "Shared chat model contracts, API transport infrastructure, and local-server adapters.",
   "main": "index.js",
   "scripts": {
-    "test": "npx ava"
+    "test": "node --test \"**/*.test.js\""
   },
   "repository": {
     "type": "git",
@@ -30,8 +30,6 @@
     "smart-utils": "*"
   },
   "devDependencies": {
-    "ava": "^6.1.2",
-    "dotenv": "^16.4.5",
     "esbuild": "^0.25.9"
   }
 }

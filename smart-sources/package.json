@@ -8,7 +8,7 @@
   "main": "main.js",
   "scripts": {
     "test_content": "node test/test_content.js",
-    "test": "npx ava --verbose"
+    "test": "node --test \"**/*.test.js\""
   },
   "bin": {
     "test_content": "./test/test_content.sh"
@@ -27,7 +27,6 @@
   },
   "homepage": "https://jsbrains.org",
   "devDependencies": {
-    "ava": "^6.0.1",
     "smart-blocks": "*",
     "smart-environment": "*",
     "smart-file-system": "*"
@@ -35,10 +34,5 @@
   "dependencies": {
     "smart-collections": "*",
     "smart-entities": "*"
-  },
-  "ava": {
-    "files": [
-      "test/**/*.test.js"
-    ]
   }
 }

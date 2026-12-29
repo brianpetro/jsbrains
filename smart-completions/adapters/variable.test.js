@@ -1,9 +1,10 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartCompletionVariableAdapter } from './variable.js';
-import { replace_folder_tree_var } from 'obsidian-smart-env/utils/replace_folder_tree_var.js';
-import { replace_folders_top_var } from 'obsidian-smart-env/utils/replace_folders_top_var.js';
-import { replace_vault_tags_var } from 'obsidian-smart-env/utils/replace_vault_tags_var.js';
-import { replace_recent_n_var } from 'obsidian-smart-env/utils/replace_recent_n_var.js';
+import { replace_folder_tree_var } from '../../../obsidian-smart-env/utils/replace_folder_tree_var.js';
+import { replace_folders_top_var } from '../../../obsidian-smart-env/utils/replace_folders_top_var.js';
+import { replace_vault_tags_var } from '../../../obsidian-smart-env/utils/replace_vault_tags_var.js';
+import { replace_recent_n_var } from '../../../obsidian-smart-env/utils/replace_recent_n_var.js';
 
 const env = {
   smart_sources: {
@@ -51,7 +52,7 @@ function make_item(content) {
   };
 }
 
-test('default variables replaced', async t => {
+test('default variables replaced', async () => {
   register_defaults();
   const item = {
     env,
@@ -67,13 +68,13 @@ test('default variables replaced', async t => {
   const adapter = new SmartCompletionVariableAdapter(item);
   await adapter.to_request();
   const msgs = item.data.completion.request.messages;
-  t.true(msgs[0].content.includes('one/'));
-  t.true(msgs[1].content.includes('one/'));
-  t.true(msgs[2].content.includes('tagA'));
-  t.true(msgs[3].content.includes('a.md'));
+  assert.equal(msgs[0].content.includes('one/'), true);
+  assert.equal(msgs[1].content.includes('one/'), true);
+  assert.equal(msgs[2].content.includes('tagA'), true);
+  assert.equal(msgs[3].content.includes('a.md'), true);
 });
 
-test('custom variable registration', async t => {
+test('custom variable registration', async () => {
   register_defaults();
   const initial_len = SmartCompletionVariableAdapter.registry.length;
   SmartCompletionVariableAdapter.register(
@@ -83,6 +84,6 @@ test('custom variable registration', async t => {
   const item = make_item('hello {{foo}}');
   const adapter = new SmartCompletionVariableAdapter(item);
   await adapter.to_request();
-  t.is(item.data.completion.request.messages[0].content, 'hello bar');
+  assert.equal(item.data.completion.request.messages[0].content, 'hello bar');
   SmartCompletionVariableAdapter.registry.splice(initial_len);
 });

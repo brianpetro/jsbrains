@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { parse_blocks } from './parse_blocks.js';
 
 class StubBlock {
@@ -52,7 +53,7 @@ const create_source = () => {
   return { source, block_collection };
 };
 
-test('does not persist duplicate outlinks on Markdown blocks', t => {
+test('does not persist duplicate outlinks on Markdown blocks', () => {
   const { source, block_collection } = create_source();
   const content = [
     'Intro',
@@ -67,15 +68,15 @@ test('does not persist duplicate outlinks on Markdown blocks', t => {
   const base_block = block_collection.items['Path/Note.md#'];
   const second_block = block_collection.items['Path/Note.md#Second'];
 
-  t.truthy(base_block);
-  t.truthy(second_block);
-  t.false(Object.prototype.hasOwnProperty.call(base_block.data, 'outlinks'));
-  t.false(Object.prototype.hasOwnProperty.call(base_block.data, 'outlinks_version'));
-  t.false(Object.prototype.hasOwnProperty.call(second_block.data, 'outlinks'));
-  t.false(Object.prototype.hasOwnProperty.call(second_block.data, 'outlinks_version'));
+  assert.ok(base_block);
+  assert.ok(second_block);
+  assert.equal(Object.prototype.hasOwnProperty.call(base_block.data, 'outlinks'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(base_block.data, 'outlinks_version'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(second_block.data, 'outlinks'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(second_block.data, 'outlinks_version'), false);
 });
 
-test('removes deprecated block outlink data without replacing unchanged blocks', t => {
+test('removes deprecated block outlink data without replacing unchanged blocks', () => {
   const { source, block_collection } = create_source();
   const content = '[[Current.md]]';
 
@@ -88,13 +89,13 @@ test('removes deprecated block outlink data without replacing unchanged blocks',
 
   parse_blocks(source, content);
 
-  t.is(block_collection.items['Path/Note.md#'], block);
-  t.false(Object.prototype.hasOwnProperty.call(block.data, 'outlinks'));
-  t.false(Object.prototype.hasOwnProperty.call(block.data, 'outlinks_version'));
-  t.true(block._queue_save);
+  assert.equal(block_collection.items['Path/Note.md#'], block);
+  assert.equal(Object.prototype.hasOwnProperty.call(block.data, 'outlinks'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(block.data, 'outlinks_version'), false);
+  assert.equal(block._queue_save, true);
 });
 
-test('stages parsed block content for queued embedding', t => {
+test('stages parsed block content for queued embedding', () => {
   const { source, block_collection } = create_source();
   const content = [
     'Intro',
@@ -106,13 +107,13 @@ test('stages parsed block content for queued embedding', t => {
   parse_blocks(source, content);
 
   const heading_block = block_collection.items['Path/Note.md#Heading'];
-  t.truthy(heading_block);
-  t.true(heading_block._queue_embed);
-  t.is(heading_block._staged_embed_content, '# Heading\nBlock content');
-  t.is(heading_block._staged_embed_content_hash, heading_block.read_hash);
+  assert.ok(heading_block);
+  assert.equal(heading_block._queue_embed, true);
+  assert.equal(heading_block._staged_embed_content, '# Heading\nBlock content');
+  assert.equal(heading_block._staged_embed_content_hash, heading_block.read_hash);
 });
 
-test('applies source-level block selection before queueing embedding', t => {
+test('applies source-level block selection before queueing embedding', () => {
   const { source, block_collection } = create_source();
   const content = [
     '# Heading',
@@ -121,7 +122,7 @@ test('applies source-level block selection before queueing embedding', t => {
   ].join('\n');
 
   source.ensure_block_embedding_selection = (params) => {
-    t.deepEqual(params, { force: true });
+    assert.deepEqual(params, { force: true });
     block_collection.items['Path/Note.md#Heading'].data.should_embed = false;
     block_collection.items['Path/Note.md#Heading#{1}'].data.should_embed = true;
   };
@@ -130,8 +131,8 @@ test('applies source-level block selection before queueing embedding', t => {
 
   const parent = block_collection.items['Path/Note.md#Heading'];
   const child = block_collection.items['Path/Note.md#Heading#{1}'];
-  t.false(parent._queue_embed);
-  t.is(parent._staged_embed_content, null);
-  t.true(child._queue_embed);
-  t.is(child._staged_embed_content, 'Block content');
+  assert.equal(parent._queue_embed, false);
+  assert.equal(parent._staged_embed_content, null);
+  assert.equal(child._queue_embed, true);
+  assert.equal(child._staged_embed_content, 'Block content');
 });

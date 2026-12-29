@@ -7,7 +7,7 @@
   "description": "Convenient interface for managing collections of items.",
   "main": "main.js",
   "scripts": {
-    "test": "npx ava --verbose",
+    "test": "node --test \"**/*.test.js\"",
     "typecheck": "npx --yes --package typescript tsc -p tsconfig.checkjs.json"
   },
   "repository": {
@@ -29,7 +29,6 @@
     "smart-utils": "*"
   },
   "devDependencies": {
-    "ava": "^6.1.2",
     "smart-file-system": "*",
     "sql.js": "^1.12.0"
   }

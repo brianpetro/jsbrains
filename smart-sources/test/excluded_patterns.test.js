@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartSources } from '../smart_sources.js';
 
 /**
@@ -15,13 +16,13 @@ function create_sources(settings = {}) {
   return new SmartSources(env);
 }
 
-test('excluded_patterns combines file and folder exclusions with env_data_dir', t => {
+test('excluded_patterns combines file and folder exclusions with env_data_dir', () => {
   const sources = create_sources({
     file_exclusions: 'foo.md',
     folder_exclusions: 'bar'
   });
   const patterns = sources.excluded_patterns;
-  t.deepEqual(
+  assert.deepEqual(
     patterns.sort(),
     ['foo.md**', 'bar/**', '.smart-env/**'].sort()
   );

@@ -1,9 +1,10 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import {
   get_links_to_depth,
 } from '../actions/get_links_to_depth.js';
 
-test('get_links_to_depth uses transient outlinks without mutating cached sources', (t) => {
+test('get_links_to_depth uses transient outlinks without mutating cached sources', () => {
   const deeper_source = {
     key: 'Deeper.md',
     path: 'Deeper.md',
@@ -75,7 +76,7 @@ test('get_links_to_depth uses transient outlinks without mutating cached sources
     },
   });
 
-  t.deepEqual(
+  assert.deepEqual(
     graph.map(entry => [entry.item.key, entry.depth]),
     [
       [root_source.key, 0],
@@ -84,7 +85,7 @@ test('get_links_to_depth uses transient outlinks without mutating cached sources
       [deeper_source.key, 2],
     ],
   );
-  t.false(graph.some(entry => entry.item.key === canonical_row.key));
-  t.is(root_source.outlinks, root_outlinks);
-  t.is(bases_source.outlinks, bases_outlinks);
+  assert.equal(graph.some(entry => entry.item.key === canonical_row.key), false);
+  assert.equal(root_source.outlinks, root_outlinks);
+  assert.equal(bases_source.outlinks, bases_outlinks);
 });

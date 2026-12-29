@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import * as context_items_module from './context_items.js';
 import {
   ContextItems,
@@ -9,20 +10,20 @@ import { ImageContextItemAdapter } from './adapters/context-items/image.js';
 import { PdfContextItemAdapter } from './adapters/context-items/pdf.js';
 import { SourceContextItemAdapter } from './adapters/context-items/source.js';
 
-test('normalize_context_item_data creates explicit identity without extension inference', (t) => {
-  t.like(normalize_context_item_data('README'), {
+test('normalize_context_item_data creates explicit identity without extension inference', () => {
+  assert.partialDeepStrictEqual(normalize_context_item_data('README'), {
     key: 'README',
     kind: 'source',
     source_path: 'README',
   });
 
-  t.like(normalize_context_item_data('archive.md', { folder: true }), {
+  assert.partialDeepStrictEqual(normalize_context_item_data('archive.md', { folder: true }), {
     key: 'archive.md',
     kind: 'folder',
     source_path: 'archive.md',
   });
 
-  t.like(normalize_context_item_data('explicit-folder', { kind: 'folder' }), {
+  assert.partialDeepStrictEqual(normalize_context_item_data('explicit-folder', { kind: 'folder' }), {
     key: 'explicit-folder',
     kind: 'folder',
     source_path: 'explicit-folder',
@@ -30,8 +31,8 @@ test('normalize_context_item_data creates explicit identity without extension in
   });
 });
 
-test('normalize_context_item_data splits block identity on the first hash', (t) => {
-  t.like(normalize_context_item_data('notes/a.md#Heading#{1}'), {
+test('normalize_context_item_data splits block identity on the first hash', () => {
+  assert.partialDeepStrictEqual(normalize_context_item_data('notes/a.md#Heading#{1}'), {
     key: 'notes/a.md#Heading#{1}',
     kind: 'block',
     source_path: 'notes/a.md',
@@ -39,8 +40,8 @@ test('normalize_context_item_data splits block identity on the first hash', (t) 
   });
 });
 
-test('normalize_context_item_data preserves explicit path-shaped block identity', (t) => {
-  t.deepEqual(normalize_context_item_data('notes/a.md#Heading', {
+test('normalize_context_item_data preserves explicit path-shaped block identity', () => {
+  assert.deepEqual(normalize_context_item_data('notes/a.md#Heading', {
     kind: 'block',
     source_path: 'notes/a.md',
     subpath: 'Heading',
@@ -52,8 +53,8 @@ test('normalize_context_item_data preserves explicit path-shaped block identity'
   });
 });
 
-test('normalize_context_item_data removes only the synthetic external prefix', (t) => {
-  t.like(normalize_context_item_data('external:../../repo/README'), {
+test('normalize_context_item_data removes only the synthetic external prefix', () => {
+  assert.partialDeepStrictEqual(normalize_context_item_data('external:../../repo/README'), {
     key: 'external:../../repo/README',
     kind: 'source',
     source_path: '../../repo/README',
@@ -61,27 +62,27 @@ test('normalize_context_item_data removes only the synthetic external prefix', (
   });
 });
 
-test('normalize_context_item_data keeps named context identity separate from paths', (t) => {
-  t.deepEqual(normalize_context_item_data('Shared', { kind: 'named_context' }), {
+test('normalize_context_item_data keeps named context identity separate from paths', () => {
+  assert.deepEqual(normalize_context_item_data('Shared', { kind: 'named_context' }), {
     key: 'Shared',
     kind: 'named_context',
     named_context: true,
   });
 });
 
-test('normalize_context_item_data is idempotent', (t) => {
+test('normalize_context_item_data is idempotent', () => {
   const normalized_data = normalize_context_item_data(
     'external:../../repo/notes/a.md#Heading#{1}',
     { section: 'Current' },
   );
 
-  t.deepEqual(
+  assert.deepEqual(
     normalize_context_item_data(normalized_data.key, normalized_data),
     normalized_data,
   );
 });
 
-test('core adapter dispatch uses normalized structural identity', (t) => {
+test('core adapter dispatch uses normalized structural identity', () => {
   const adapters = [
     BlockContextItemAdapter,
     ImageContextItemAdapter,
@@ -104,11 +105,11 @@ test('core adapter dispatch uses normalized structural identity', (t) => {
       return adapter.detect(normalized_data.key, normalized_data);
     }) || null;
 
-    t.is(selected_adapter, expected_adapter, key);
+    assert.equal(selected_adapter, expected_adapter, key);
   });
 });
 
-test('load_item_from_data routes legacy named contexts through normalized kind', (t) => {
+test('load_item_from_data routes legacy named contexts through normalized kind', () => {
   const calls = [];
   const scope = {
     load_named_context_items(key, item_data, params) {
@@ -116,7 +117,7 @@ test('load_item_from_data routes legacy named contexts through normalized kind',
       return [];
     },
     new_item() {
-      t.fail('named context should not instantiate a context item');
+      assert.fail('named context should not instantiate a context item');
     },
   };
 
@@ -127,9 +128,9 @@ test('load_item_from_data routes legacy named contexts through normalized kind',
     { codeblock_source_key: 'Note.md#Context' },
   );
 
-  t.deepEqual(result, []);
-  t.is(calls.length, 1);
-  t.like(calls[0].item_data, {
+  assert.deepEqual(result, []);
+  assert.equal(calls.length, 1);
+  assert.partialDeepStrictEqual(calls[0].item_data, {
     key: 'Shared',
     kind: 'named_context',
     named_context: true,
@@ -137,30 +138,30 @@ test('load_item_from_data routes legacy named contexts through normalized kind',
 });
 
 
-test('Context media capability follows image/PDF adapters, not source media classification', (t) => {
+test('Context media capability follows image/PDF adapters, not source media classification', () => {
   for (const key of ['photo.png', 'photo.JPG', 'photo.webp', 'photo.gif', 'icon.ico', 'scan.PDF']) {
-    t.true(context_items_module.is_supported_context_media(key), key);
+    assert.equal(context_items_module.is_supported_context_media(key), true, key);
   }
   for (const key of ['movie.mp4', 'audio.mp3', 'drawing.excalidraw.md', 'drawing.excalidraw', 'note.md']) {
-    t.false(context_items_module.is_supported_context_media(key), key);
+    assert.equal(context_items_module.is_supported_context_media(key), false, key);
   }
-  t.false(context_items_module.is_supported_context_media('scan.pdf#Heading'));
-  t.false(context_items_module.is_supported_context_media('photos.png', { folder: true }));
-  t.false(context_items_module.is_supported_context_media('scan.pdf', { named_context: true }));
-  t.false(context_items_module.is_supported_context_media('external:../photo.png'));
-  t.false(context_items_module.is_supported_context_media('selection:photo.png', { kind: 'text' }));
+  assert.equal(context_items_module.is_supported_context_media('scan.pdf#Heading'), false);
+  assert.equal(context_items_module.is_supported_context_media('photos.png', { folder: true }), false);
+  assert.equal(context_items_module.is_supported_context_media('scan.pdf', { named_context: true }), false);
+  assert.equal(context_items_module.is_supported_context_media('external:../photo.png'), false);
+  assert.equal(context_items_module.is_supported_context_media('selection:photo.png', { kind: 'text' }), false);
 });
 
-test('MP4 is not dispatched to the Context image adapter', (t) => {
+test('MP4 is not dispatched to the Context image adapter', () => {
   const data = normalize_context_item_data('movie.MP4');
-  t.false(ImageContextItemAdapter.detect(data.key, data));
-  t.false(PdfContextItemAdapter.detect(data.key, data));
-  t.true(SourceContextItemAdapter.detect(data.key, data));
+  assert.equal(ImageContextItemAdapter.detect(data.key, data), false);
+  assert.equal(PdfContextItemAdapter.detect(data.key, data), false);
+  assert.equal(SourceContextItemAdapter.detect(data.key, data), true);
 });
 
 
 for (const is_env_excluded of [false, true]) {
-  test(`hydration retains unavailable items and identifies environment exclusion: ${is_env_excluded}`, (t) => {
+  test(`hydration retains unavailable items and identifies environment exclusion: ${is_env_excluded}`, () => {
     const key = 'Notes/Plan.md';
     const warnings = [];
     const loaded_item = { key, exists: false, is_env_excluded, size: 0, mtime: null };
@@ -176,18 +177,18 @@ for (const is_env_excluded of [false, true]) {
 
     const loaded = ContextItems.prototype.load_from_data.call(scope, context_items_data);
 
-    t.deepEqual(loaded, [loaded_item]);
-    t.truthy(context_items_data[key]);
-    t.is(warnings.length, 1);
-    t.is(warnings[0][0], key);
+    assert.deepEqual(loaded, [loaded_item]);
+    assert.ok(context_items_data[key]);
+    assert.equal(warnings.length, 1);
+    assert.equal(warnings[0][0], key);
     if (is_env_excluded) {
-      t.is(warnings[0][1], 'Context item is excluded by Smart Environment settings');
-      t.regex(warnings[0][2].message, /Settings > Smart Environment > Sources/);
-      t.regex(warnings[0][2].message, /reopen this context/);
-      t.is(warnings[0][2].btn_text, 'Remove from context');
+      assert.equal(warnings[0][1], 'Context item is excluded by Smart Environment settings');
+      assert.match(warnings[0][2].message, /Settings > Smart Environment > Sources/);
+      assert.match(warnings[0][2].message, /reopen this context/);
+      assert.equal(warnings[0][2].btn_text, 'Remove from context');
     } else {
-      t.is(warnings[0][1], 'Context item does not exist');
-      t.deepEqual(warnings[0][2] || {}, {});
+      assert.equal(warnings[0][1], 'Context item does not exist');
+      assert.deepEqual(warnings[0][2] || {}, {});
     }
   });
 }

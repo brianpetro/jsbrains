@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { Collection } from '../collection.js';
 import { CollectionItem } from '../item.js';
 
@@ -65,7 +66,7 @@ function create_env_and_collection(itemType = TestItem, collection_opts = {}) {
 
   }
 
-  const collection = new TestItems(env, collection_opts);
+  const collection = new TestItems(env, { item_type: itemType, ...collection_opts });
   return { env, collection };
 }
 
@@ -83,148 +84,148 @@ function create_env_and_async_init_collection() {
   return create_env_and_collection(AsyncInitItem);
 }
 
-test('should allow creating and retrieving an item', t => {
+test('should allow creating and retrieving an item', () => {
   const { collection } = create_env_and_collection();
   
   const item = collection.create_or_update({ key: 'item1', foo: 'bar' });
-  t.truthy(item, 'Item should be returned');
-  t.is(item.key, 'item1', 'Item key should match');
-  t.is(item.data.foo, 'bar', 'Item data should be updated');
+  assert.ok(item, 'Item should be returned');
+  assert.equal(item.key, 'item1', 'Item key should match');
+  assert.equal(item.data.foo, 'bar', 'Item data should be updated');
 
   const retrieved = collection.get('item1');
-  t.is(retrieved, item, 'Retrieved item should match the created item');
+  assert.equal(retrieved, item, 'Retrieved item should match the created item');
 });
 
-test('creating an item with invalid data should not add it to the collection', t => {
+test('creating an item with invalid data should not add it to the collection', () => {
   const { collection } = create_env_and_collection();
 
   // Invalid key = 'undefined', validation fails
   const item = collection.create_or_update({ key: 'undefined', foo: '' });
-  t.truthy(item, 'Should return the item instance, even if invalid');
-  t.is(collection.get('undefined'), undefined, 'Item should not be added to the collection due to validation failure');
+  assert.ok(item, 'Should return the item instance, even if invalid');
+  assert.equal(collection.get('undefined'), undefined, 'Item should not be added to the collection due to validation failure');
 });
 
-test('updating an existing item without changing data should return the same item', t => {
+test('updating an existing item without changing data should return the same item', () => {
   const { collection } = create_env_and_collection();
   
   const item = collection.create_or_update({ key: 'item2', foo: 'bar' });
-  t.is(collection.get('item2'), item, 'Item should be stored');
+  assert.equal(collection.get('item2'), item, 'Item should be stored');
 
   // Attempt to create_or_update with same data
   const updated = collection.create_or_update({ key: 'item2', foo: 'bar' });
-  t.is(updated, item, 'Should return the existing item if data is unchanged');
+  assert.equal(updated, item, 'Should return the existing item if data is unchanged');
 });
 
-test('updating an existing item with changed data should update item data', t => {
+test('updating an existing item with changed data should update item data', () => {
   const { collection } = create_env_and_collection();
   
   const item = collection.create_or_update({ key: 'item3', foo: 'bar' });
-  t.is(item.data.foo, 'bar', 'Initial data');
+  assert.equal(item.data.foo, 'bar', 'Initial data');
 
   // Update item data
   const updated = collection.create_or_update({ key: 'item3', foo: 'baz' });
-  t.is(updated, item, 'Should return the same instance');
-  t.is(updated.data.foo, 'baz', 'Data should be updated');
+  assert.equal(updated, item, 'Should return the same instance');
+  assert.equal(updated.data.foo, 'baz', 'Data should be updated');
 });
 
-test('find_by should retrieve existing items by key', t => {
+test('find_by should retrieve existing items by key', () => {
   const { collection } = create_env_and_collection();
   
   collection.create_or_update({ key: 'item_find', foo: 'bar' });
   const found = collection.find_by({ key: 'item_find' });
-  t.is(found.data.foo, 'bar', 'Should find by key');
+  assert.equal(found.data.foo, 'bar', 'Should find by key');
 });
 
-test('find_by should return null if no key is provided and no match found', t => {
+test('find_by should return null if no key is provided and no match found', () => {
   const { collection } = create_env_and_collection();
   
   const found = collection.find_by({ foo: 'bar' });
-  t.is(found, null, 'Should return null if item not found');
+  assert.equal(found, null, 'Should return null if item not found');
 });
 
-test('get_many should return multiple items', t => {
+test('get_many should return multiple items', () => {
   const { collection } = create_env_and_collection();
   
   collection.create_or_update({ key: 'item_a', foo: 'a' });
   collection.create_or_update({ key: 'item_b', foo: 'b' });
   const items = collection.get_many(['item_a', 'item_b', 'non_existing']);
-  t.is(items.length, 2, 'Should return only items that exist');
-  t.is(items[0].data.foo, 'a');
-  t.is(items[1].data.foo, 'b');
+  assert.equal(items.length, 2, 'Should return only items that exist');
+  assert.equal(items[0].data.foo, 'a');
+  assert.equal(items[1].data.foo, 'b');
 });
 
-test('get_rand should return a random item', t => {
+test('get_rand should return a random item', () => {
   const { collection } = create_env_and_collection();
   collection.create_or_update({ key: 'rand1' });
   collection.create_or_update({ key: 'rand2' });
   collection.create_or_update({ key: 'rand3' });
 
   const randItem = collection.get_rand();
-  t.truthy(['rand1','rand2','rand3'].includes(randItem.key), 'Should return a random existing item');
+  assert.ok(['rand1','rand2','rand3'].includes(randItem.key), 'Should return a random existing item');
 });
 
-test('get_rand with filter should return filtered items', t => {
+test('get_rand with filter should return filtered items', () => {
   const { collection } = create_env_and_collection();
   collection.create_or_update({ key: 'randA' });
   collection.create_or_update({ key: 'skip_item', foo: 'exclude' });
 
   const randItem = collection.get_rand({ exclude_key: 'skip_item' });
-  t.is(randItem.key, 'randA', 'Should return the filtered item');
+  assert.equal(randItem.key, 'randA', 'Should return the filtered item');
 });
 
-test('filter should apply various conditions', t => {
+test('filter should apply various conditions', () => {
   const { collection } = create_env_and_collection();
   
   collection.create_or_update({ key: 'filter1' });
   collection.create_or_update({ key: 'exclude_me' });
 
   let results = collection.filter({ exclude_key: 'exclude_me' });
-  t.is(results.length, 1, 'Should exclude specific key');
-  t.is(results[0].key, 'filter1');
+  assert.equal(results.length, 1, 'Should exclude specific key');
+  assert.equal(results[0].key, 'filter1');
 
   results = collection.filter({ key_starts_with: 'fil' });
-  t.is(results.length, 1, 'Should match starts_with');
-  t.is(results[0].key, 'filter1');
+  assert.equal(results.length, 1, 'Should match starts_with');
+  assert.equal(results[0].key, 'filter1');
 });
 
-test('list is an alias for filter', t => {
+test('list is an alias for filter', () => {
   const { collection } = create_env_and_collection();
   collection.create_or_update({ key: 'list_item' });
   const results = collection.list({ key_includes: 'list_' });
-  t.is(results[0].key, 'list_item', 'list should behave like filter');
+  assert.equal(results[0].key, 'list_item', 'list should behave like filter');
 });
 
-test('update_many should update multiple items', t => {
+test('update_many should update multiple items', () => {
   const { collection } = create_env_and_collection();
   
   collection.create_or_update({ key: 'um1', foo: 'old' });
   collection.create_or_update({ key: 'um2', foo: 'old' });
   collection.update_many(['um1','um2'], { foo: 'new' });
 
-  t.is(collection.get('um1').data.foo, 'new', 'Should update item data');
-  t.is(collection.get('um2').data.foo, 'new', 'Should update item data');
+  assert.equal(collection.get('um1').data.foo, 'new', 'Should update item data');
+  assert.equal(collection.get('um2').data.foo, 'new', 'Should update item data');
 });
 
 
 
-test('clear should remove all items', t => {
+test('clear should remove all items', () => {
   const { collection } = create_env_and_collection();
   
   collection.create_or_update({ key: 'c1' });
   collection.create_or_update({ key: 'c2' });
   collection.clear();
-  t.is(collection.keys.length, 0, 'All items should be cleared');
+  assert.equal(collection.keys.length, 0, 'All items should be cleared');
 });
 
-test('unload should clear items', t => {
+test('unload should clear items', () => {
   const { collection } = create_env_and_collection();
   collection.create_or_update({ key: 'to_unload' });
-  t.truthy(collection.get('to_unload'), 'Item exists');
+  assert.ok(collection.get('to_unload'), 'Item exists');
   collection.unload();
-  t.is(collection.get('to_unload'), undefined, 'Item should be removed after unload');
+  assert.equal(collection.get('to_unload'), undefined, 'Item should be removed after unload');
 });
 
-test('save and save_queue should call adapter methods', async t => {
+test('save and save_queue should call adapter methods', async () => {
   const { collection } = create_env_and_collection();
   let saved = false;
   let processed_queue = false;
@@ -234,33 +235,33 @@ test('save and save_queue should call adapter methods', async t => {
 
   await collection.save();
 
-  t.true(processed_queue, 'save_queue should call process_save_queue');
+  assert.equal(processed_queue, true, 'save_queue should call process_save_queue');
 });
 
-test('process_load_queue should delegate to adapter', async t => {
+test('process_load_queue should delegate to adapter', async () => {
   const { collection } = create_env_and_collection();
   let load_processed = false;
 
   collection.data_adapter.process_load_queue = async () => { load_processed = true; };
   await collection.process_load_queue();
-  t.true(load_processed, 'process_load_queue should delegate to adapter');
+  assert.equal(load_processed, true, 'process_load_queue should delegate to adapter');
 });
 
 
-test('creating a new item with async init should return a promise and initialize properly', async t => {
+test('creating a new item with async init should return a promise and initialize properly', async () => {
   const { collection } = create_env_and_async_init_collection();
   
   // create_or_update will return a promise because init is async
   const promise = collection.create_or_update({ key: 'async_item', foo: 'bar' });
-  t.truthy(promise instanceof Promise, 'Should return a promise if init is async');
+  assert.ok(promise instanceof Promise, 'Should return a promise if init is async');
 
   const item = await promise;
-  t.truthy(item, 'Item should resolve');
-  t.is(item.data.foo, 'bar', 'Data should be updated');
-  t.true(item.data.initialized, 'Item should be marked as initialized after async init');
+  assert.ok(item, 'Item should resolve');
+  assert.equal(item.data.foo, 'bar', 'Data should be updated');
+  assert.equal(item.data.initialized, true, 'Item should be marked as initialized after async init');
 });
 
-test('actions getter lazily binds actions and snapshots source until refreshed', t => {
+test('actions getter lazily binds actions and snapshots source until refreshed', () => {
   const calls = [];
   const { collection } = create_env_and_collection(CollectionItem, {
     actions: {
@@ -272,15 +273,15 @@ test('actions getter lazily binds actions and snapshots source until refreshed',
   });
 
   const first = collection.actions.ping;
-  t.is(first(), 'ok:test_items');
-  t.deepEqual(calls, ['test_items']);
-  t.is(first, collection.actions.ping, 'subsequent reads reuse cached bound function');
+  assert.equal(first(), 'ok:test_items');
+  assert.deepEqual(calls, ['test_items']);
+  assert.equal(first, collection.actions.ping, 'subsequent reads reuse cached bound function');
 
   collection.opts.actions.ping = function updated() { return `new:${this.collection_key}`; };
-  t.is(collection.actions.ping, first, 'snapshot shields from source mutation without refresh');
+  assert.equal(collection.actions.ping, first, 'snapshot shields from source mutation without refresh');
 
   const proxy_after_refresh = collection.refresh_actions();
-  t.truthy(proxy_after_refresh, 'refresh returns rebuilt proxy');
-  t.not(collection.actions.ping, first, 'refresh rebuilds cache');
-  t.is(collection.actions.ping(), 'new:test_items');
+  assert.ok(proxy_after_refresh, 'refresh returns rebuilt proxy');
+  assert.notEqual(collection.actions.ping, first, 'refresh rebuilds cache');
+  assert.equal(collection.actions.ping(), 'new:test_items');
 });

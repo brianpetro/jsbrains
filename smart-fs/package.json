@@ -19,16 +19,7 @@
     "url": "https://github.com/brianpetro/jsbrains/issues"
   },
   "homepage": "https://jsbrains.org",
-  "devDependencies": {
-    "ava": "^6.1.3",
-    "dotenv": "^16.4.5"
-  },
   "scripts": {
-    "test": "npx ava --verbose"
-  },
-  "ava": {
-    "files": [
-      "**/*.test.js"
-    ]
+    "test": "node --test \"**/*.test.js\""
   }
 }

@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { LmStudioEmbeddingModelAdapter } from '../adapters/embedding/lm_studio.js';
 import { OllamaEmbeddingModelAdapter } from '../adapters/embedding/ollama.js';
 import { EmbeddingModel } from '../items/embedding_model.js';
@@ -75,7 +76,7 @@ class TestProvider {
   load() {}
 }
 
-test('new LM Studio embedding models do not inherit the Transformers model key', (t) => {
+test('new LM Studio embedding models do not inherit the Transformers model key', () => {
   const collection = create_collection({
     lm_studio: { class: LmStudioEmbeddingModelAdapter },
   });
@@ -84,10 +85,10 @@ test('new LM Studio embedding models do not inherit the Transformers model key',
     provider_key: 'lm_studio',
   });
 
-  t.is(model.data.model_key, '');
+  assert.equal(model.data.model_key, '');
 });
 
-test('new Ollama embedding models do not inherit the Transformers model key', (t) => {
+test('new Ollama embedding models do not inherit the Transformers model key', () => {
   const collection = create_collection({
     ollama: { class: OllamaEmbeddingModelAdapter },
   });
@@ -96,10 +97,10 @@ test('new Ollama embedding models do not inherit the Transformers model key', (t
     provider_key: 'ollama',
   });
 
-  t.is(model.data.model_key, '');
+  assert.equal(model.data.model_key, '');
 });
 
-test('new embedding models use the selected provider default model key', (t) => {
+test('new embedding models use the selected provider default model key', () => {
   class TransformersAdapter {
     static defaults = {
       default_model: 'TaylorAI/bge-micro-v3',
@@ -114,10 +115,10 @@ test('new embedding models use the selected provider default model key', (t) => 
     provider_key: 'transformers',
   });
 
-  t.is(model.data.model_key, 'TaylorAI/bge-micro-v3');
+  assert.equal(model.data.model_key, 'TaylorAI/bge-micro-v3');
 });
 
-test('credential-free providers do not copy legacy API key data', (t) => {
+test('credential-free providers do not copy legacy API key data', () => {
   const local_providers = [
     ['lm_studio', LmStudioEmbeddingModelAdapter],
     ['ollama', OllamaEmbeddingModelAdapter],
@@ -146,15 +147,15 @@ test('credential-free providers do not copy legacy API key data', (t) => {
     });
 
     // LEGACY: existing placeholders are intentionally left for migration.
-    t.is(legacy_model.data.api_key, 'na');
-    t.false(Object.prototype.hasOwnProperty.call(next_model.data, 'api_key'));
-    t.false(Object.prototype.hasOwnProperty.call(next_model.data, 'api_key_is_credential_id'));
-    t.false(Object.prototype.hasOwnProperty.call(next_model.data, 'secret_source_key'));
-    t.is(next_model.api_key, '');
+    assert.equal(legacy_model.data.api_key, 'na');
+    assert.equal(Object.prototype.hasOwnProperty.call(next_model.data, 'api_key'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(next_model.data, 'api_key_is_credential_id'), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(next_model.data, 'secret_source_key'), false);
+    assert.equal(next_model.api_key, '');
   }
 });
 
-test('legacy non-credential models store raw API keys in model data', (t) => {
+test('legacy non-credential models store raw API keys in model data', () => {
   const { collection } = create_model_collection({
     openai: {
       class: TestProvider,
@@ -169,16 +170,16 @@ test('legacy non-credential models store raw API keys in model data', (t) => {
     api_key: 'legacy-key',
   });
 
-  t.false('secrets' in model);
-  t.false('secrets' in collection);
-  t.is(model.data.api_key, 'legacy-key');
-  t.is(model.api_key, 'legacy-key');
+  assert.equal('secrets' in model, false);
+  assert.equal('secrets' in collection, false);
+  assert.equal(model.data.api_key, 'legacy-key');
+  assert.equal(model.api_key, 'legacy-key');
 
   model.api_key = 'updated-key';
-  t.is(model.data.api_key, 'updated-key');
+  assert.equal(model.data.api_key, 'updated-key');
 });
 
-test('new credential-backed model reuses the latest selected credential ID', (t) => {
+test('new credential-backed model reuses the latest selected credential ID', () => {
   const models = [
     new TestModel({}, {
       provider_key: 'openai',
@@ -221,11 +222,11 @@ test('new credential-backed model reuses the latest selected credential ID', (t)
     provider_key: 'openai',
   });
 
-  t.true(model.data.api_key_is_credential_id);
-  t.is(model.data.api_key, 'openai-personal');
+  assert.equal(model.data.api_key_is_credential_id, true);
+  assert.equal(model.data.api_key, 'openai-personal');
 });
 
-test('explicit credential ID overrides same-provider reuse', (t) => {
+test('explicit credential ID overrides same-provider reuse', () => {
   const existing_model = new TestModel({}, {
     provider_key: 'openai',
     api_key: 'openai-personal',
@@ -261,16 +262,16 @@ test('explicit credential ID overrides same-provider reuse', (t) => {
 
   const model = EmbeddingModels.prototype.new_model.call(collection, input);
 
-  t.is(model.data.api_key, 'openai-work');
-  t.true(model.data.api_key_is_credential_id);
-  t.deepEqual(input, {
+  assert.equal(model.data.api_key, 'openai-work');
+  assert.equal(model.data.api_key_is_credential_id, true);
+  assert.deepEqual(input, {
     provider_key: 'openai',
     api_key: 'openai-work',
     model_key: '',
   });
 });
 
-test('credential-backed model resolves the selected ID and preserves provider settings', (t) => {
+test('credential-backed model resolves the selected ID and preserves provider settings', () => {
   const { env, collection } = create_model_collection({
     openai: {
       class: TestProvider,
@@ -285,7 +286,7 @@ test('credential-backed model resolves the selected ID and preserves provider se
   });
   env.config.collections.embedding_models.api_key_is_credential_id = true;
   env.get_secret_by_id = (credential_id) => {
-    t.is(credential_id, 'openai-work');
+    assert.equal(credential_id, 'openai-work');
     return 'resolved-key';
   };
 
@@ -294,14 +295,14 @@ test('credential-backed model resolves the selected ID and preserves provider se
     api_key: 'openai-work',
   });
 
-  t.is(model.api_key, 'resolved-key');
-  t.is(model.settings_config.api_key.type, 'secret');
-  t.is(
+  assert.equal(model.api_key, 'resolved-key');
+  assert.equal(model.settings_config.api_key.type, 'secret');
+  assert.equal(
     model.settings_config.api_key.description,
     'Configured by the platform.',
   );
-  t.false(Object.prototype.hasOwnProperty.call(model.settings_config.api_key, 'secret'));
-  t.throws(
+  assert.equal(Object.prototype.hasOwnProperty.call(model.settings_config.api_key, 'secret'), false);
+  assert.throws(
     () => {
       model.api_key = 'raw-key';
     },
@@ -309,7 +310,7 @@ test('credential-backed model resolves the selected ID and preserves provider se
   );
 });
 
-test('model settings do not infer a secret control from model data', (t) => {
+test('model settings do not infer a secret control from model data', () => {
   const { env, collection } = create_model_collection({
     openai: {
       class: TestProvider,
@@ -329,36 +330,36 @@ test('model settings do not infer a secret control from model data', (t) => {
     api_key: 'openai-work',
   });
 
-  t.is(model.settings_config.api_key.type, 'password');
+  assert.equal(model.settings_config.api_key.type, 'password');
 });
 
 
-test('unregistered providers are rejected before creating or saving a model', (t) => {
+test('unregistered providers are rejected before creating or saving a model', () => {
   const { collection } = create_model_collection({});
   let events = 0;
   collection.emit_event = () => { events += 1; };
 
-  t.throws(() => collection.new_model({ provider_key: 'openai' }), {
+  assert.throws(() => collection.new_model({ provider_key: 'openai' }), {
     message: 'Model provider unavailable: openai',
   });
-  t.deepEqual(collection.items, {});
-  t.is(events, 0);
-  t.falsy(collection.settings.default_model_key);
+  assert.deepEqual(collection.items, {});
+  assert.equal(events, 0);
+  assert.ok(!collection.settings.default_model_key);
 });
 
-test('an unavailable default fails without recursively creating models', (t) => {
+test('an unavailable default fails without recursively creating models', () => {
   const { collection } = create_model_collection({});
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    t.throws(() => collection.default, {
+    assert.throws(() => collection.default, {
       message: 'Model provider unavailable: transformers',
     });
-    t.deepEqual(collection.items, {});
-    t.falsy(collection.settings.default_model_key);
+    assert.deepEqual(collection.items, {});
+    assert.ok(!collection.settings.default_model_key);
   }
 });
 
-test('an unavailable saved default is preserved even when a local provider exists', (t) => {
+test('an unavailable saved default is preserved even when a local provider exists', () => {
   const { env, collection } = create_model_collection({
     transformers: { class: TestProvider },
   });
@@ -374,31 +375,31 @@ test('an unavailable saved default is preserved even when a local provider exist
   collection.settings.default_model_key = model.key;
   const saved_data = structuredClone(model.data);
   let created = 0;
-  collection.new_model = () => { created += 1; t.fail('must not substitute a model'); };
+  collection.new_model = () => { created += 1; assert.fail('must not substitute a model'); };
 
-  t.is(collection.default, model);
-  t.throws(() => collection.default.instance, {
+  assert.equal(collection.default, model);
+  assert.throws(() => collection.default.instance, {
     message: 'Model provider unavailable: openai',
   });
-  t.deepEqual(model.data, saved_data);
-  t.is(collection.settings.default_model_key, 'openai#saved');
-  t.deepEqual(Object.keys(collection.items), ['openai#saved']);
-  t.is(created, 0);
+  assert.deepEqual(model.data, saved_data);
+  assert.equal(collection.settings.default_model_key, 'openai#saved');
+  assert.deepEqual(Object.keys(collection.items), ['openai#saved']);
+  assert.equal(created, 0);
 
   // Registering Pro later must make the same saved item usable without a data migration.
   env.config.collections.embedding_models.providers.openai = { class: TestProvider };
-  t.true(model.instance instanceof TestProvider);
-  t.deepEqual(model.data, saved_data);
+  assert.equal(model.instance instanceof TestProvider, true);
+  assert.deepEqual(model.data, saved_data);
 });
 
-test('a configured default provider can still create its first model', (t) => {
+test('a configured default provider can still create its first model', () => {
   const { collection } = create_model_collection({
     transformers: { class: TestProvider },
   });
   const model = collection.default;
 
-  t.is(model.provider_key, 'transformers');
-  t.is(collection.settings.default_model_key, model.key);
-  t.is(collection.default, model);
-  t.is(Object.keys(collection.items).length, 1);
+  assert.equal(model.provider_key, 'transformers');
+  assert.equal(collection.settings.default_model_key, model.key);
+  assert.equal(collection.default, model);
+  assert.equal(Object.keys(collection.items).length, 1);
 });

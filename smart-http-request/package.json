@@ -6,9 +6,6 @@
   "version": "1.0.1",
   "description": "no-nonsense adapter for various HTTP clients",
   "main": "index.js",
-  "scripts": {
-    "test": "npx ava"
-  },
   "repository": {
     "type": "git",
     "url": "brianpetro/jsbrains"

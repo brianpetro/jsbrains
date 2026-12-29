@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartSettings } from './smart_settings.js';
 
 class MockEvents {
@@ -54,21 +55,21 @@ function clear_save_timer(instance) {
   }
 }
 
-test('emits settings:changed with path for top-level updates', async t => {
+test('emits settings:changed with path for top-level updates', async () => {
   const { main, smart_settings, events } = await setup();
   main.settings.theme = 'dark';
   clear_save_timer(smart_settings);
 
   const last_call = events.last_call();
-  t.truthy(last_call);
-  t.is(last_call.event_key, 'settings:changed');
-  t.deepEqual(last_call.payload.path, ['theme']);
-  t.is(last_call.payload.path_string, 'theme');
-  t.is(last_call.payload.value, 'dark');
-  t.is(last_call.payload.type, 'set');
+  assert.ok(last_call);
+  assert.equal(last_call.event_key, 'settings:changed');
+  assert.deepEqual(last_call.payload.path, ['theme']);
+  assert.equal(last_call.payload.path_string, 'theme');
+  assert.equal(last_call.payload.value, 'dark');
+  assert.equal(last_call.payload.type, 'set');
 });
 
-test('emits nested path when inner property changes', async t => {
+test('emits nested path when inner property changes', async () => {
   const { main, smart_settings, events } = await setup();
   main.settings.profile = { theme: 'dark' };
   clear_save_timer(smart_settings);
@@ -77,16 +78,16 @@ test('emits nested path when inner property changes', async t => {
   clear_save_timer(smart_settings);
 
   const last_call = events.last_call();
-  t.truthy(last_call);
-  t.is(last_call.event_key, 'settings:changed');
-  t.deepEqual(last_call.payload.path, ['profile', 'theme']);
-  t.is(last_call.payload.path_string, 'profile.theme');
-  t.is(last_call.payload.value, 'light');
-  t.is(last_call.payload.previous_value, 'dark');
-  t.is(last_call.payload.type, 'set');
+  assert.ok(last_call);
+  assert.equal(last_call.event_key, 'settings:changed');
+  assert.deepEqual(last_call.payload.path, ['profile', 'theme']);
+  assert.equal(last_call.payload.path_string, 'profile.theme');
+  assert.equal(last_call.payload.value, 'light');
+  assert.equal(last_call.payload.previous_value, 'dark');
+  assert.equal(last_call.payload.type, 'set');
 });
 
-test('falls back to env events bus when main.events is missing', async t => {
+test('falls back to env events bus when main.events is missing', async () => {
   const { main, smart_settings, events } = await setup({ filters: { quick: true } }, { attach_events_to_main: false });
   delete main.events;
 
@@ -94,10 +95,10 @@ test('falls back to env events bus when main.events is missing', async t => {
   clear_save_timer(smart_settings);
 
   const last_call = events.last_call();
-  t.truthy(last_call);
-  t.is(last_call.event_key, 'settings:changed');
-  t.deepEqual(last_call.payload.path, ['filters', 'quick']);
-  t.is(last_call.payload.path_string, 'filters.quick');
-  t.is(last_call.payload.previous_value, true);
-  t.is(last_call.payload.type, 'delete');
+  assert.ok(last_call);
+  assert.equal(last_call.event_key, 'settings:changed');
+  assert.deepEqual(last_call.payload.path, ['filters', 'quick']);
+  assert.equal(last_call.payload.path_string, 'filters.quick');
+  assert.equal(last_call.payload.previous_value, true);
+  assert.equal(last_call.payload.type, 'delete');
 });

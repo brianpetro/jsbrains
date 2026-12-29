@@ -1,14 +1,15 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { insert_user_message } from './insert_user_message.js';
 
 // Test inserting a user message into an empty request
-test('insert_user_message - empty request', t => {
+test('insert_user_message - empty request', () => {
   const request = {};
   const user_message = 'Hello, world!';
   
   insert_user_message(request, user_message);
   
-  t.deepEqual(request.messages, [
+  assert.deepEqual(request.messages, [
     {
       role: 'user',
       content: [{ type: 'text', text: 'Hello, world!' }]
@@ -17,7 +18,7 @@ test('insert_user_message - empty request', t => {
 });
 
 // Test inserting a user message at the end (default)
-test('insert_user_message - append to existing message', t => {
+test('insert_user_message - append to existing message', () => {
   const request = {
     messages: [
       {
@@ -30,7 +31,7 @@ test('insert_user_message - append to existing message', t => {
   
   insert_user_message(request, user_message);
   
-  t.deepEqual(request.messages, [
+  assert.deepEqual(request.messages, [
     {
       role: 'user',
       content: [
@@ -42,7 +43,7 @@ test('insert_user_message - append to existing message', t => {
 });
 
 // Test inserting a user message at the start
-test('insert_user_message - prepend to existing message', t => {
+test('insert_user_message - prepend to existing message', () => {
   const request = {
     messages: [
       {
@@ -55,7 +56,7 @@ test('insert_user_message - prepend to existing message', t => {
   
   insert_user_message(request, user_message, { position: 'start' });
   
-  t.deepEqual(request.messages, [
+  assert.deepEqual(request.messages, [
     {
       role: 'user',
       content: [
@@ -67,7 +68,7 @@ test('insert_user_message - prepend to existing message', t => {
 });
 
 // Test with string content that needs to be converted to array
-test('insert_user_message - convert string content to array', t => {
+test('insert_user_message - convert string content to array', () => {
   const request = {
     messages: [
       {
@@ -80,7 +81,7 @@ test('insert_user_message - convert string content to array', t => {
   
   insert_user_message(request, user_message);
   
-  t.deepEqual(request.messages, [
+  assert.deepEqual(request.messages, [
     {
       role: 'user',
       content: [
@@ -92,7 +93,7 @@ test('insert_user_message - convert string content to array', t => {
 });
 
 // Test with empty user message (should not modify request)
-test('insert_user_message - empty user message', t => {
+test('insert_user_message - empty user message', () => {
   const request = {
     messages: [
       {
@@ -104,7 +105,7 @@ test('insert_user_message - empty user message', t => {
   
   insert_user_message(request, '');
   
-  t.deepEqual(request.messages, [
+  assert.deepEqual(request.messages, [
     {
       role: 'user',
       content: [{ type: 'text', text: 'Original message' }]
@@ -113,7 +114,7 @@ test('insert_user_message - empty user message', t => {
 });
 
 // Test with mixed message types
-test('insert_user_message - with assistant messages present', t => {
+test('insert_user_message - with assistant messages present', () => {
   const request = {
     messages: [
       {
@@ -134,7 +135,7 @@ test('insert_user_message - with assistant messages present', t => {
   
   insert_user_message(request, user_message);
   
-  t.deepEqual(request.messages, [
+  assert.deepEqual(request.messages, [
     {
       role: 'system',
       content: 'System prompt'

@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { DefaultEntitiesVectorAdapter } from '../adapters/default.js';
 
 function create_item(key, embed_input, params = {}) {
@@ -45,7 +46,7 @@ function create_collection(items, params = {}) {
   return { collection, emitted_events };
 }
 
-test('process_embed_queue batches stable input lengths inside bounded windows', async (t) => {
+test('process_embed_queue batches stable input lengths inside bounded windows', async () => {
   const lengths = [8, 1, 4, 2, 7, 3, 6, 5];
   const items = lengths.map((length, item_i) => {
     return create_item(`item-${item_i}`, 'x'.repeat(length));
@@ -71,16 +72,16 @@ test('process_embed_queue batches stable input lengths inside bounded windows', 
     console.log = original_log;
   }
 
-  t.deepEqual(batches, [
+  assert.deepEqual(batches, [
     ['item-1', 'item-3'],
     ['item-2', 'item-0'],
     ['item-5', 'item-7'],
     ['item-6', 'item-4'],
   ]);
-  items.forEach((item) => t.is(item.get_embed_input_calls, 1));
+  items.forEach((item) => assert.equal(item.get_embed_input_calls, 1));
 });
 
-test('process_embed_queue reports successful characters once and on progress', async (t) => {
+test('process_embed_queue reports successful characters once and on progress', async () => {
   const items = [
     create_item('ascii', 'abc'),
     create_item('unicode', 'é'),
@@ -103,21 +104,21 @@ test('process_embed_queue reports successful characters once and on progress', a
     console.log = original_log;
   }
 
-  t.is(adapter.total_characters, 4);
-  t.is(log_calls.length, 1);
-  t.regex(log_calls[0][0], /^4 characters embedded in \d+ms$/);
+  assert.equal(adapter.total_characters, 4);
+  assert.equal(log_calls.length, 1);
+  assert.match(log_calls[0][0], /^4 characters embedded in \d+ms$/);
 
   const progress_event = emitted_events
     .filter(({ event_key }) => event_key === 'embedding:progress')
     .at(-1)
   ;
-  t.truthy(progress_event);
-  t.is(progress_event.event.characters_embedded, 4);
-  t.true(Number.isInteger(progress_event.event.elapsed_ms));
-  t.true(progress_event.event.elapsed_ms >= 0);
+  assert.ok(progress_event);
+  assert.equal(progress_event.event.characters_embedded, 4);
+  assert.equal(Number.isInteger(progress_event.event.elapsed_ms), true);
+  assert.equal(progress_event.event.elapsed_ms >= 0, true);
 });
 
-test('process_embed_queue preserves processed keys and reports changed vectors separately', async (t) => {
+test('process_embed_queue preserves processed keys and reports changed vectors separately', async () => {
   const items = [
     create_item('changed', 'one'),
     create_item('skipped', 'two'),
@@ -147,12 +148,12 @@ test('process_embed_queue preserves processed keys and reports changed vectors s
     return event_key === 'items:embedded';
   });
 
-  t.truthy(embedded_event);
-  t.deepEqual(embedded_event.event.keys, ['changed', 'skipped', 'restored']);
-  t.deepEqual(embedded_event.event.changed_keys, ['changed', 'restored']);
+  assert.ok(embedded_event);
+  assert.deepEqual(embedded_event.event.keys, ['changed', 'skipped', 'restored']);
+  assert.deepEqual(embedded_event.event.changed_keys, ['changed', 'restored']);
 });
 
-test('process_embed_queue reports partial characters once and on progress when paused', async (t) => {
+test('process_embed_queue reports partial characters once and on progress when paused', async () => {
   const items = [
     create_item('first', 'one'),
     create_item('second', 'two'),
@@ -179,22 +180,22 @@ test('process_embed_queue reports partial characters once and on progress when p
     console.log = original_log;
   }
 
-  t.is(batch_count, 1);
-  t.is(adapter.total_characters, 3);
-  t.is(log_calls.length, 1);
-  t.regex(log_calls[0][0], /^3 characters embedded in \d+ms$/);
-  t.true(adapter.is_embed_queue_paused());
+  assert.equal(batch_count, 1);
+  assert.equal(adapter.total_characters, 3);
+  assert.equal(log_calls.length, 1);
+  assert.match(log_calls[0][0], /^3 characters embedded in \d+ms$/);
+  assert.equal(adapter.is_embed_queue_paused(), true);
 
   const progress_event = emitted_events
     .filter(({ event_key }) => event_key === 'embedding:progress')
     .at(-1)
   ;
-  t.truthy(progress_event);
-  t.is(progress_event.event.characters_embedded, 3);
-  t.true(progress_event.event.paused);
+  assert.ok(progress_event);
+  assert.equal(progress_event.event.characters_embedded, 3);
+  assert.equal(progress_event.event.paused, true);
 });
 
-test('process_embed_queue reports model tokens and estimates missing tokens on progress', async (t) => {
+test('process_embed_queue reports model tokens and estimates missing tokens on progress', async () => {
   const items = [
     create_item('reported', 'x'.repeat(16)),
     create_item('zero-token-count', 'x'.repeat(20)),
@@ -231,19 +232,19 @@ test('process_embed_queue reports model tokens and estimates missing tokens on p
     Date.now = original_now;
   }
 
-  t.is(adapter.total_tokens, 6);
-  t.is(adapter.total_characters, 48);
+  assert.equal(adapter.total_tokens, 6);
+  assert.equal(adapter.total_characters, 48);
 
   const progress_event = emitted_events
     .filter(({ event_key }) => event_key === 'embedding:progress')
     .at(-1)
   ;
-  t.truthy(progress_event);
-  t.is(progress_event.event.tokens_per_second, 6);
-  t.is(progress_event.event.characters_embedded, 48);
+  assert.ok(progress_event);
+  assert.equal(progress_event.event.tokens_per_second, 6);
+  assert.equal(progress_event.event.characters_embedded, 48);
 });
 
-test('process_embed_queue forwards multi-item smart_blocks batches', async (t) => {
+test('process_embed_queue forwards multi-item smart_blocks batches', async () => {
   const items = Array.from({ length: 32 }, (_, item_i) => {
     return create_item(`Notes/Test.md#Block-${item_i}`, 'embed input', {
       collection_key: 'smart_blocks',
@@ -269,6 +270,6 @@ test('process_embed_queue forwards multi-item smart_blocks batches', async (t) =
     console.log = original_log;
   }
 
-  t.deepEqual(batch_lengths, [16, 16]);
-  t.is(adapter.embedded_total, 32);
+  assert.deepEqual(batch_lengths, [16, 16]);
+  assert.equal(adapter.embedded_total, 32);
 });

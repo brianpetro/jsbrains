@@ -238,7 +238,7 @@ These adapters show how you can customize read/write logic or handle specialized
 
 ## Testing
 
-- Run `npm test` inside `packages/jsbrains/smart-sources` to execute the full AVA suite. Some legacy suites depend on optional packages; review console output for missing peer dependencies.
+- Run `npm test` in `smart-sources` with Node.js 24. The integration tests build temporary fixtures and remove them after each run.
 - `test/smart_sources.contract.test.js` adds focused unit tests that assert multi-part extension detection and `init_file_path` queueing.
 - Integration suites (`test/markdown_source.test.js`, `test/ajson_multi_file.test.js`, `test/sqlite.test.js`) validate adapters against generated fixture content.
 

@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartEnv } from '../smart_env.js';
 
 function create_deferred() {
@@ -9,7 +10,7 @@ function create_deferred() {
   return { promise, resolve };
 }
 
-test('a newer standalone implementation cannot supersede another application', async t => {
+test('a newer standalone implementation cannot supersede another application', async () => {
   const shared = globalThis.smart_env;
   class Old extends SmartEnv { async run_load() {} }
   class New extends Old { static version = '99.0.0'; }
@@ -18,21 +19,21 @@ test('a newer standalone implementation cannot supersede another application', a
   const b = {};
   const first = await Old.create(a, { env_path: 'a' });
   const second = await New.create(b, { env_path: 'b' });
-  t.is(first.state, 'init');
-  t.false('load_timeout' in first);
-  t.is(first.config.env_path, 'a');
-  t.is(second.config.env_path, 'b');
-  t.is(direct.events.env, direct);
+  assert.equal(first.state, 'init');
+  assert.equal('load_timeout' in first, false);
+  assert.equal(first.config.env_path, 'a');
+  assert.equal(second.config.env_path, 'b');
+  assert.equal(direct.events.env, direct);
   await Promise.all([first.load(), second.load(), direct.load()]);
-  t.is(first.state, 'loaded');
-  t.is(second.state, 'loaded');
-  t.is(a.env, first);
-  t.is(b.env, second);
-  t.is(first.events.env, first);
-  t.is(globalThis.smart_env, shared);
+  assert.equal(first.state, 'loaded');
+  assert.equal(second.state, 'loaded');
+  assert.equal(a.env, first);
+  assert.equal(b.env, second);
+  assert.equal(first.events.env, first);
+  assert.equal(globalThis.smart_env, shared);
 });
 
-test('reentrant and concurrent callers share one promise through after_load', async t => {
+test('reentrant and concurrent callers share one promise through after_load', async () => {
   const started = create_deferred();
   const release = create_deferred();
   let nested;
@@ -49,23 +50,23 @@ test('reentrant and concurrent callers share one promise through after_load', as
   }
   const env = new Env();
   const pending = env.load();
-  t.is(env.state, 'loading');
+  assert.equal(env.state, 'loading');
   await started.promise;
-  t.is(nested, pending);
-  t.is(env.load(), pending);
+  assert.equal(nested, pending);
+  assert.equal(env.load(), pending);
   let complete = false;
   pending.then(() => { complete = true; });
   await Promise.resolve();
-  t.false(complete);
+  assert.equal(complete, false);
   release.resolve();
-  t.is(await pending, env);
-  t.is(env.state, 'loaded');
-  t.is(env.load(), pending);
-  t.is(runs, 1);
+  assert.equal(await pending, env);
+  assert.equal(env.state, 'loaded');
+  assert.equal(env.load(), pending);
+  assert.equal(runs, 1);
 });
 
 for (const phase of ['run_load', 'after_load']) {
-  test(phase + ' failures reject every caller with the same error', async t => {
+  test(phase + ' failures reject every caller with the same error', async () => {
     const failure = new Error(phase);
     const env = new SmartEnv();
     env.run_load = async () => {};
@@ -73,40 +74,40 @@ for (const phase of ['run_load', 'after_load']) {
     const first = env.load();
     const second = env.load();
     for (const result of await Promise.allSettled([first, second])) {
-      t.is(result.status, 'rejected');
-      t.is(result.reason, failure);
+      assert.equal(result.status, 'rejected');
+      assert.equal(result.reason, failure);
     }
-    t.is(env.state, 'load_error');
-    t.is(env.load(), first);
+    assert.equal(env.state, 'load_error');
+    assert.equal(env.load(), first);
   });
 }
 
-test('standalone load applies defaults to supplied settings without saving', async t => {
+test('standalone load applies defaults to supplied settings without saving', async () => {
   const env = new SmartEnv();
   Object.defineProperty(env, 'fs', { value: { async load_files() {} } });
   env._env_config = { default_settings: { mode: 'auto', enabled: true } };
   env.settings = { enabled: false };
-  env.smart_settings = { async save() { t.fail('unexpected save'); } };
+  env.smart_settings = { async save() { assert.fail('unexpected save'); } };
   await env.load();
-  t.deepEqual(env.settings, { mode: 'auto', enabled: false });
-  t.is(env.state, 'loaded');
+  assert.deepEqual(env.settings, { mode: 'auto', enabled: false });
+  assert.equal(env.state, 'loaded');
   await env.init_collections({ default_settings: { extra: 1 } });
   await env.init_collections(null);
-  t.false('extra' in env.settings);
+  assert.equal('extra' in env.settings, false);
 });
 
-test('custom collection initializers receive the configuration after applying defaults', async t => {
+test('custom collection initializers receive the configuration after applying defaults', async () => {
   class Env extends SmartEnv {
     async prepare_data_dir() {}
     async load_settings() { return {}; }
-    async save_settings() { t.fail('unexpected save'); }
+    async save_settings() { assert.fail('unexpected save'); }
     async init_collections(config) {
-      t.is(config, this.config);
-      t.true(this.settings.enabled);
+      assert.equal(config, this.config);
+      assert.equal(this.settings.enabled, true);
       await super.init_collections(config);
     }
   }
   const env = await Env.create({}, { default_settings: { enabled: true } });
   await env.init();
-  t.is(env.smart_settings.save_timeout, null);
+  assert.equal(env.smart_settings.save_timeout, null);
 });

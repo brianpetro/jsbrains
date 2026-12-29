@@ -245,7 +245,9 @@ smart-xyz
 
 ### Testing & Scripts
 
-- Uses **AVA** for unit tests (`npx ava`).
+- Run `npm test` at the workspace root with Node.js 24 to run the offline suites.
+- Run `npm run test:live --workspace smart-rank-model` separately to exercise ranking models. This may download model files.
+- The completion variable tests use the sibling `obsidian-smart-env` repository.
 - Example: `smart-sources/test/ajson_multi_file.test.js` verifies multi-file storage.
 - Some integration tests generate content (like `test_content.js`).
 

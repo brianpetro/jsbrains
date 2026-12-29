@@ -1,27 +1,28 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { SmartFs } from '../smart_fs.js';
 import { SmartFsTestAdapter } from '../adapters/_test.js';
 import { load_ignore_patterns_smart, should_ignore, is_text_file } from './ignore.js';
 
-test('should_ignore() returns true if path matches any pattern', t => {
+test('should_ignore() returns true if path matches any pattern', () => {
   // Note the raw patterns – 'foo', 'bar', '*.log' – are deliberately unexpanded
   // to confirm that should_ignore() expands them.
   const patterns = ['foo', 'foo/**', 'bar', '*.log'];
 
   // direct match
-  t.true(should_ignore('foo', patterns));
+  assert.equal(should_ignore('foo', patterns), true);
   // subfolder under "foo"
-  t.true(should_ignore('foo/sub/path.md', patterns));
+  assert.equal(should_ignore('foo/sub/path.md', patterns), true);
   // partial match for bar
-  t.true(should_ignore('bar', patterns));
+  assert.equal(should_ignore('bar', patterns), true);
   // extension match
-  t.true(should_ignore('notes/error.log', patterns));
+  assert.equal(should_ignore('notes/error.log', patterns), true);
   // not matched
-  t.false(should_ignore('some_file.md', patterns));
-  t.false(should_ignore('foo-bar', patterns));
+  assert.equal(should_ignore('some_file.md', patterns), false);
+  assert.equal(should_ignore('foo-bar', patterns), false);
 });
 
-test('load_ignore_patterns_smart should detect .gitignore and .scignore upward', async t => {
+test('load_ignore_patterns_smart should detect .gitignore and .scignore upward', async () => {
   const env = {};
   const smart_fs = new SmartFs(env, { adapter: SmartFsTestAdapter });
 
@@ -39,25 +40,25 @@ test('load_ignore_patterns_smart should detect .gitignore and .scignore upward',
   // .gitignore => [ "**/foo", "**/foo/**", "**/bar", "**/bar/**", "**/*.log" ]
   // .scignore => [ "**/baz", "**/baz/**", "**/*.tmp" ]
 
-  t.truthy(patterns.includes('**/foo'));
-  t.truthy(patterns.includes('**/foo/**'));
-  t.truthy(patterns.includes('**/bar'));
-  t.truthy(patterns.includes('**/bar/**'));
-  t.truthy(patterns.includes('**/*.log'));
-  t.truthy(patterns.includes('**/baz'));
-  t.truthy(patterns.includes('**/baz/**'));
-  t.truthy(patterns.includes('**/*.tmp'));
+  assert.ok(patterns.includes('**/foo'));
+  assert.ok(patterns.includes('**/foo/**'));
+  assert.ok(patterns.includes('**/bar'));
+  assert.ok(patterns.includes('**/bar/**'));
+  assert.ok(patterns.includes('**/*.log'));
+  assert.ok(patterns.includes('**/baz'));
+  assert.ok(patterns.includes('**/baz/**'));
+  assert.ok(patterns.includes('**/*.tmp'));
 });
 
-test('is_text_file() returns true for no extension known text files', t => {
-  t.true(is_text_file('Dockerfile'));
-  t.true(is_text_file('Appfile'));
-  t.true(is_text_file('Matchfile'));
-  t.true(is_text_file('Deliverfile'));
-  t.true(is_text_file('Gymfile'));
+test('is_text_file() returns true for no extension known text files', () => {
+  assert.equal(is_text_file('Dockerfile'), true);
+  assert.equal(is_text_file('Appfile'), true);
+  assert.equal(is_text_file('Matchfile'), true);
+  assert.equal(is_text_file('Deliverfile'), true);
+  assert.equal(is_text_file('Gymfile'), true);
 });
 
-test('should match absolute paths', t => {
+test('should match absolute paths', () => {
   const patterns = ['**/community-actions/README.md'];
-  t.true(should_ignore("C:/Users/brian/Documents/community-actions/README.md", patterns));
+  assert.equal(should_ignore("C:/Users/brian/Documents/community-actions/README.md", patterns), true);
 });

@@ -7,7 +7,7 @@
   "description": "base class for smart-*-model packages",
   "main": "smart_model.js",
   "scripts": {
-    "test": "npx ava"
+    "test": "node --test \"**/*.test.js\""
   },
   "dependencies": {
     "smart-chat-model": "*",
@@ -22,8 +22,5 @@
   "bugs": {
     "url": "https://github.com/brianpetro/jsbrains/issues"
   },
-  "homepage": "https://jsbrains.org",
-  "devDependencies": {
-    "ava": "^6.2.0"
-  }
+  "homepage": "https://jsbrains.org"
 }

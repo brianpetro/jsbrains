@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { MarkdownSourceContentAdapter } from './markdown_source.js';
 
 const create_adapter = () => new MarkdownSourceContentAdapter({
@@ -23,23 +24,23 @@ function add_block_interface(item) {
   return item;
 }
 
-test('get_metadata merges frontmatter and inline tags', async t => {
+test('get_metadata merges frontmatter and inline tags', async () => {
   const adapter = create_adapter();
   const content = `---\ntags: [front]\n---\nbody with #inline`;
   const metadata = await adapter.get_metadata(content);
-  t.deepEqual(metadata.tags.sort(), ['#front', '#inline']);
+  assert.deepEqual(metadata.tags.sort(), ['#front', '#inline']);
 });
 
-test('get_links keeps the literal embedded Bases link', async t => {
+test('get_links keeps the literal embedded Bases link', async () => {
   const adapter = create_adapter();
   const links = await adapter.get_links('![[table.base#Current]]');
 
-  t.is(links.length, 1);
-  t.is(links[0].target, 'table.base#Current');
-  t.true(links[0].embedded);
+  assert.equal(links.length, 1);
+  assert.equal(links[0].target, 'table.base#Current');
+  assert.equal(links[0].embedded, true);
 });
 
-test('init queues Markdown sources missing the current outlink version', async t => {
+test('init queues Markdown sources missing the current outlink version', async () => {
   const stale_source = {
     file_type: 'md',
     data: {},
@@ -57,11 +58,11 @@ test('init queues Markdown sources missing the current outlink version', async t
 
   await MarkdownSourceContentAdapter.init_items(collection);
 
-  t.true(stale_source.import_queued);
-  t.falsy(current_source.import_queued);
+  assert.equal(stale_source.import_queued, true);
+  assert.ok(!current_source.import_queued);
 });
 
-test('import rebuilds unchanged source outlinks when the migration version is missing', async t => {
+test('import rebuilds unchanged source outlinks when the migration version is missing', async () => {
   const content = '[[Current.md]]';
   const item = add_block_interface({
     data: {
@@ -95,13 +96,13 @@ test('import rebuilds unchanged source outlinks when the migration version is mi
 
   await adapter.import();
 
-  t.deepEqual(item.data.outlinks.map(link => link.target), ['Current.md']);
-  t.is(item.data.outlinks_version, 2);
-  t.true(item.block_parse_called);
-  t.true(item.save_queued);
+  assert.deepEqual(item.data.outlinks.map(link => link.target), ['Current.md']);
+  assert.equal(item.data.outlinks_version, 2);
+  assert.equal(item.block_parse_called, true);
+  assert.equal(item.save_queued, true);
 });
 
-test('empty Markdown completes the outlink migration and removes stale blocks', async t => {
+test('empty Markdown completes the outlink migration and removes stale blocks', async () => {
   const stale_block = {
     key: 'Path/Empty.md#',
     data: {
@@ -139,7 +140,7 @@ test('empty Markdown completes the outlink migration and removes stale blocks', 
       return this.data.blocks ? [stale_block] : [];
     },
     async parse_content(content) {
-      t.is(content, '');
+      assert.equal(content, '');
       this.blocks.forEach(block => {
         block.deleted = true;
         block.queue_save();
@@ -154,16 +155,16 @@ test('empty Markdown completes the outlink migration and removes stale blocks', 
 
   await adapter.import();
 
-  t.deepEqual(item.data.outlinks, []);
-  t.deepEqual(item.data.metadata, {});
-  t.deepEqual(item.data.blocks, {});
-  t.is(item.data.outlinks_version, 2);
-  t.true(stale_block.deleted);
-  t.true(stale_block.save_queued);
-  t.true(item.save_queued);
+  assert.deepEqual(item.data.outlinks, []);
+  assert.deepEqual(item.data.metadata, {});
+  assert.deepEqual(item.data.blocks, {});
+  assert.equal(item.data.outlinks_version, 2);
+  assert.equal(stale_block.deleted, true);
+  assert.equal(stale_block.save_queued, true);
+  assert.equal(item.save_queued, true);
 });
 
-test('import prepares source embed input from content already read', async t => {
+test('import prepares source embed input from content already read', async () => {
   const content = '# Heading\nSource content';
   let read_count = 0;
   let received_embed_content;
@@ -200,8 +201,8 @@ test('import prepares source embed input from content already read', async t => 
 
   await adapter.import({ refresh: true });
 
-  t.is(read_count, 1);
-  t.is(received_embed_content, content);
-  t.is(item._embed_input, `Path > Note:\n${content}`);
-  t.true(item._queue_embed);
+  assert.equal(read_count, 1);
+  assert.equal(received_embed_content, content);
+  assert.equal(item._embed_input, `Path > Note:\n${content}`);
+  assert.equal(item._queue_embed, true);
 });

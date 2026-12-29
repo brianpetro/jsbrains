@@ -1,4 +1,5 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import {
   LmStudioEmbedModelAdapter,
   parse_lm_studio_models,
@@ -20,7 +21,7 @@ function create_model(data = {}) {
   };
 }
 
-test('LM Studio load syncs dimensions from an actual embedding response', async (t) => {
+test('LM Studio load syncs dimensions from an actual embedding response', async () => {
   const model = create_model({
     model_key: 'local-embedding-model',
     dims: 384,
@@ -38,30 +39,30 @@ test('LM Studio load syncs dimensions from an actual embedding response', async 
 
   await Promise.all([adapter.load(), adapter.load()]);
 
-  t.is(embed_batch_count, 1);
-  t.is(model.data.dims, 768);
-  t.is(model.data.provider_models['local-embedding-model'].dims, 768);
-  t.is(model.queue_save_count, 1);
-  t.true(adapter.is_loaded);
+  assert.equal(embed_batch_count, 1);
+  assert.equal(model.data.dims, 768);
+  assert.equal(model.data.provider_models['local-embedding-model'].dims, 768);
+  assert.equal(model.queue_save_count, 1);
+  assert.equal(adapter.is_loaded, true);
 });
 
-test('LM Studio load does not probe dimensions before model selection', async (t) => {
+test('LM Studio load does not probe dimensions before model selection', async () => {
   const model = create_model({
     model_key: '',
   });
   const adapter = new LmStudioEmbedModelAdapter(model);
 
   adapter.embed_batch = async () => {
-    t.fail('dimensions must not be probed before a model is selected');
+    assert.fail('dimensions must not be probed before a model is selected');
   };
 
   await adapter.load();
 
-  t.true(adapter.is_loaded);
+  assert.equal(adapter.is_loaded, true);
 });
 
 
-test('LM Studio first embedding model instance loads model options without probing an inherited model key', async (t) => {
+test('LM Studio first embedding model instance loads model options without probing an inherited model key', async () => {
   const model = create_model({
     model_key: 'TaylorAI/bge-micro-v2',
   });
@@ -69,7 +70,7 @@ test('LM Studio first embedding model instance loads model options without probi
   let request_count = 0;
 
   adapter.embed_batch = async () => {
-    t.fail('an unavailable inherited model key must not be probed');
+    assert.fail('an unavailable inherited model key must not be probed');
   };
   adapter._http_adapter = {
     async request() {
@@ -95,13 +96,13 @@ test('LM Studio first embedding model instance loads model options without probi
     adapter.get_models(),
   ]);
 
-  t.is(request_count, 1);
-  t.is(models['local-embedding-model'].max_tokens, 2048);
-  t.is(model.data.provider_models, models);
-  t.true(adapter.is_loaded);
+  assert.equal(request_count, 1);
+  assert.equal(models['local-embedding-model'].max_tokens, 2048);
+  assert.equal(model.data.provider_models, models);
+  assert.equal(adapter.is_loaded, true);
 });
 
-test('Ollama does not probe an inherited unavailable model key', async (t) => {
+test('Ollama does not probe an inherited unavailable model key', async () => {
   const model = create_model({
     model_key: 'TaylorAI/bge-micro-v3',
   });
@@ -117,15 +118,15 @@ test('Ollama does not probe an inherited unavailable model key', async (t) => {
     return adapter.model_data;
   };
   adapter.request = async () => {
-    t.fail('an unavailable inherited model key must not be probed');
+    assert.fail('an unavailable inherited model key must not be probed');
   };
 
   await adapter.load();
 
-  t.true(adapter.is_loaded);
+  assert.equal(adapter.is_loaded, true);
 });
 
-test('LM Studio gets models for embedding model items without legacy re-render', async (t) => {
+test('LM Studio gets models for embedding model items without legacy re-render', async () => {
   const model = create_model({
     model_key: '',
   });
@@ -150,11 +151,11 @@ test('LM Studio gets models for embedding model items without legacy re-render',
 
   const models = await adapter.get_models();
 
-  t.is(models['local-embedding-model'].max_tokens, 2048);
-  t.is(model.data.provider_models, models);
+  assert.equal(models['local-embedding-model'].max_tokens, 2048);
+  assert.equal(model.data.provider_models, models);
 });
 
-test('LM Studio model parsing uses the current max context field', (t) => {
+test('LM Studio model parsing uses the current max context field', () => {
   const models = parse_lm_studio_models({
     object: 'list',
     data: [{
@@ -164,17 +165,17 @@ test('LM Studio model parsing uses the current max context field', (t) => {
     }],
   });
 
-  t.is(models['local-embedding-model'].max_tokens, 2048);
+  assert.equal(models['local-embedding-model'].max_tokens, 2048);
 });
 
-test('Ollama load persists discovered dimensions without emitting a model change', async (t) => {
+test('Ollama load persists discovered dimensions without emitting a model change', async () => {
   const model = create_model({
     model_key: 'nomic-embed-text',
     dims: 384,
     max_tokens: 512,
   });
   model.debounce_save = () => {
-    t.fail('dimension metadata must not reset the active model adapter');
+    assert.fail('dimension metadata must not reset the active model adapter');
   };
 
   const adapter = new SmartEmbedOllamaAdapter(model);
@@ -193,14 +194,14 @@ test('Ollama load persists discovered dimensions without emitting a model change
 
   await Promise.all([adapter.load(), adapter.load()]);
 
-  t.is(get_models_count, 1);
-  t.is(model.data.dims, 768);
-  t.is(model.data.max_tokens, 2048);
-  t.is(model.queue_save_count, 1);
-  t.true(adapter.is_loaded);
+  assert.equal(get_models_count, 1);
+  assert.equal(model.data.dims, 768);
+  assert.equal(model.data.max_tokens, 2048);
+  assert.equal(model.queue_save_count, 1);
+  assert.equal(adapter.is_loaded, true);
 });
 
-test('Ollama load probes dimensions when model metadata omits embedding length', async (t) => {
+test('Ollama load probes dimensions when model metadata omits embedding length', async () => {
   const model = create_model({
     model_key: 'custom-embed-model',
     dims: 384,
@@ -227,21 +228,21 @@ test('Ollama load probes dimensions when model metadata omits embedding length',
 
   await adapter.load();
 
-  t.is(request_count, 1);
-  t.is(adapter.model_data['custom-embed-model'].dims, 1024);
-  t.is(model.data.dims, 1024);
-  t.is(model.data.max_tokens, 1024);
-  t.true(adapter.is_loaded);
+  assert.equal(request_count, 1);
+  assert.equal(adapter.model_data['custom-embed-model'].dims, 1024);
+  assert.equal(model.data.dims, 1024);
+  assert.equal(model.data.max_tokens, 1024);
+  assert.equal(adapter.is_loaded, true);
 });
 
-test('LM Studio embeds without reading or sending an API key', async (t) => {
+test('LM Studio embeds without reading or sending an API key', async () => {
   const model = create_model({
     model_key: 'local-embedding-model',
     max_tokens: 512,
   });
   Object.defineProperty(model, 'api_key', {
     get() {
-      t.fail('LM Studio must not read model API key storage');
+      assert.fail('LM Studio must not read model API key storage');
     },
   });
 
@@ -257,18 +258,18 @@ test('LM Studio embeds without reading or sending an API key', async (t) => {
 
   const [result] = await adapter.embed_batch([{ embed_input: 'test' }]);
 
-  t.is(request_headers.Authorization, undefined);
-  t.is(result.vec.length, 2);
+  assert.equal(request_headers.Authorization, undefined);
+  assert.equal(result.vec.length, 2);
 });
 
-test('Ollama embeds without reading an API key', async (t) => {
+test('Ollama embeds without reading an API key', async () => {
   const model = create_model({
     model_key: 'local-embedding-model',
     max_tokens: 512,
   });
   Object.defineProperty(model, 'api_key', {
     get() {
-      t.fail('Ollama must not read model API key storage');
+      assert.fail('Ollama must not read model API key storage');
     },
   });
 
@@ -280,6 +281,6 @@ test('Ollama embeds without reading an API key', async (t) => {
 
   const [result] = await adapter.embed_batch([{ embed_input: 'test' }]);
 
-  t.is(result.vec.length, 2);
+  assert.equal(result.vec.length, 2);
 });
 

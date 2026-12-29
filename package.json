@@ -21,7 +21,8 @@
   "homepage": "https://jsbrains.org",
   "scripts": {
     "build:smart-types-declarations": "tsc -p smart-types/tsconfig.json",
-    "prepare": "npm run build:smart-types-declarations"
+    "prepare": "npm run build:smart-types-declarations",
+    "test": "node --test \"smart-*/**/*.test.js\""
   },
   "exports": {
     "./smart-types": {

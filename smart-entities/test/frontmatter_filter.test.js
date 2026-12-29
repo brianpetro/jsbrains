@@ -1,54 +1,55 @@
-import test from 'ava';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import {
   filter_by_frontmatter,
   parse_frontmatter_filter_lines,
 } from '../utils/frontmatter_filter.js';
 
-test('parse_frontmatter_filter_lines supports key and key:value entries', (t) => {
+test('parse_frontmatter_filter_lines supports key and key:value entries', () => {
   const parsed = parse_frontmatter_filter_lines('status\nType:Feature\n  Team : Platform  ');
 
-  t.deepEqual(parsed, [
+  assert.deepEqual(parsed, [
     { key: 'status', value: null },
     { key: 'type', value: 'feature' },
     { key: 'team', value: 'platform' },
   ]);
 });
 
-test('filter_by_frontmatter matches keys and values case-insensitively', (t) => {
+test('filter_by_frontmatter matches keys and values case-insensitively', () => {
   const frontmatter_filter = {
     include: parse_frontmatter_filter_lines('status:open\ncategory'),
   };
 
-  t.true(filter_by_frontmatter({ Status: 'OPEN' }, frontmatter_filter));
-  t.true(filter_by_frontmatter({ CATEGORY: 'notes' }, frontmatter_filter));
-  t.false(filter_by_frontmatter({ type: 'feature' }, frontmatter_filter));
+  assert.equal(filter_by_frontmatter({ Status: 'OPEN' }, frontmatter_filter), true);
+  assert.equal(filter_by_frontmatter({ CATEGORY: 'notes' }, frontmatter_filter), true);
+  assert.equal(filter_by_frontmatter({ type: 'feature' }, frontmatter_filter), false);
 });
 
-test('filter_by_frontmatter matches list values', (t) => {
+test('filter_by_frontmatter matches list values', () => {
   const frontmatter_filter = {
     include: parse_frontmatter_filter_lines('tags:alpha'),
   };
 
-  t.true(filter_by_frontmatter({ tags: ['beta', 'ALPHA'] }, frontmatter_filter));
-  t.false(filter_by_frontmatter({ tags: ['beta'] }, frontmatter_filter));
+  assert.equal(filter_by_frontmatter({ tags: ['beta', 'ALPHA'] }, frontmatter_filter), true);
+  assert.equal(filter_by_frontmatter({ tags: ['beta'] }, frontmatter_filter), false);
 });
 
-test('filter_by_frontmatter applies excludes before includes', (t) => {
+test('filter_by_frontmatter applies excludes before includes', () => {
   const frontmatter_filter = {
     include: parse_frontmatter_filter_lines('status:open'),
     exclude: parse_frontmatter_filter_lines('status:open\npriority:low'),
   };
 
-  t.false(filter_by_frontmatter({ status: 'open' }, frontmatter_filter));
-  t.false(filter_by_frontmatter({ status: 'OPEN', priority: 'low' }, frontmatter_filter));
+  assert.equal(filter_by_frontmatter({ status: 'open' }, frontmatter_filter), false);
+  assert.equal(filter_by_frontmatter({ status: 'OPEN', priority: 'low' }, frontmatter_filter), false);
 });
 
-test('filter_by_frontmatter includes by default when include list empty', (t) => {
+test('filter_by_frontmatter includes by default when include list empty', () => {
   const frontmatter_filter = {
     exclude: parse_frontmatter_filter_lines('status:closed'),
   };
 
-  t.true(filter_by_frontmatter({}, frontmatter_filter));
-  t.true(filter_by_frontmatter({ status: 'open' }, frontmatter_filter));
-  t.false(filter_by_frontmatter({ status: 'closed' }, frontmatter_filter));
+  assert.equal(filter_by_frontmatter({}, frontmatter_filter), true);
+  assert.equal(filter_by_frontmatter({ status: 'open' }, frontmatter_filter), true);
+  assert.equal(filter_by_frontmatter({ status: 'closed' }, frontmatter_filter), false);
 });
