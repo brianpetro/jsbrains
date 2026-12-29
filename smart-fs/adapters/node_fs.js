@@ -183,9 +183,10 @@ export class NodeFsSmartFsAdapter {
     const files = items.reduce((acc, item) => {
       // Calculate folder path based on whether we're in recursive mode
       let folder = '';
-      if (opts.recursive && item.path) {
+      const parent_path = item.parentPath ?? item.path;
+      if (opts.recursive && parent_path) {
         // For Node 20+ which supports recursive readdir with paths
-        folder = item.path;
+        folder = parent_path;
       } else {
         // For older Node versions or non-recursive mode
         folder = rel_path === '.' || rel_path === '/' ? '' : rel_path;

@@ -7,7 +7,6 @@
  * @param {Object} tool - The tool object containing the function specification.
  * @param {Object} tool_call_content - The actual parameters passed to the tool function.
  * @returns {boolean} - Returns true if the tool call is valid.
- * @throws {Error} - Throws an error if any validation fails.
  */
 function is_valid_tool_call(tool, tool_call_content) {
   const props = tool.function.parameters.properties;
@@ -16,7 +15,7 @@ function is_valid_tool_call(tool, tool_call_content) {
     return false;
   }
   // check if all keys are in tool spec
-  Object.entries(tool_call_content).forEach(([key, value]) => {
+  for (const [key, value] of Object.entries(tool_call_content)) {
     if (!props[key]){
       console.warn(`Invalid tool call: missing key ${key} in tool spec`, props);
       return false;
@@ -49,13 +48,13 @@ function is_valid_tool_call(tool, tool_call_content) {
       }
     }
     // if (props[key].enum && !props[key].enum.includes(value)) throw new Error(`Invalid tool call: value ${value} is not in enum ${props[key].enum}`);
-    if (props[key].enum && !props[key].enum.includes(value)){
+    if (props[key].enum && !props[key].enum.includes(tool_call_content[key])){
       console.warn(`Invalid tool call: value ${value} is not in enum ${props[key].enum}`);
       return false;
     }
-  });
+  }
   // check if all required keys are present
-  tool.function.parameters.required?.forEach(key => {
+  for (const key of tool.function.parameters.required ?? []) {
     // if (!tool_call_content[key]) throw new Error(`Invalid tool call: missing required key ${key}`);
     if (typeof tool_call_content[key] === 'undefined') {
       console.warn(`Invalid tool call: missing required key ${key}`);
@@ -65,7 +64,7 @@ function is_valid_tool_call(tool, tool_call_content) {
       console.warn(`Empty value for required key ${key}`);
       return false;
     }
-  });
+  }
   return true;
 }
-exports.is_valid_tool_call = is_valid_tool_call;
+export { is_valid_tool_call };
