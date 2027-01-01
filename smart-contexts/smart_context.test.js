@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import context_items from './context_items.js';
 import {
   SmartContext,
   migrate_legacy_context_item_exclusions,
@@ -434,4 +435,60 @@ test('record_usage tracks unnamed contexts and initializes an absent counter', (
     assert.equal(env.smart_contexts.queue_save_calls, 1);
     assert.equal(ctx._queue_save, true);
   }
+});
+
+test('vault and named references warn once per absence and recover independently', (t) => {
+  const env = create_env();
+  env.config.collections = { context_items };
+  const sources = new Map();
+  env.smart_sources = { get: (key) => sources.get(key) };
+  const named = [];
+  env.smart_contexts.filter = (callback) => named.filter(callback);
+  const ctx = new SmartContext(env, {
+    key: 'Review', context_items: { 'Note.md': {}, Shared: { named_context: true } },
+  });
+  const warnings = [];
+  ctx.emit_warning_event = (event_key, payload) => warnings.push(payload);
+  const log = t.mock.method(console, 'warn', () => {});
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const refresh = () => {
+    ctx.get_context_items();
+    t.mock.timers.tick(500);
+  };
+
+  ctx.get_context_items();
+  sources.set('Note.md', {});
+  refresh();
+  refresh();
+  assert.deepEqual(warnings.map(({ missing_key }) => missing_key), ['Shared']);
+  assert.equal(warnings[0].btn_text, 'Remove missing named context');
+
+  named.push({ data: { name: 'Shared', context_items: {} } });
+  sources.clear();
+  refresh();
+  refresh();
+  named.pop();
+  refresh();
+  assert.deepEqual(warnings.map(({ missing_key }) => missing_key), ['Shared', 'Note.md', 'Shared']);
+  assert.equal(log.mock.callCount(), 0);
+});
+
+test('removal cancels a pending notice and re-adding a missing key starts fresh', (t) => {
+  const ctx = new SmartContext(create_env(), { key: 'Review', context_items: { 'Note.md': {} } });
+  const warnings = [];
+  ctx.emit_warning_event = (event_key, payload) => warnings.push(payload);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const report = () => ctx.emit_missing_context_item_event('Note.md', 'Missing');
+  report();
+  ctx.remove_item('Note.md');
+  ctx.add_item('Note.md');
+  t.mock.timers.tick(500);
+  assert.equal(warnings.length, 0);
+  report();
+  t.mock.timers.tick(500);
+  ctx.remove_item('Note.md');
+  ctx.add_item('Note.md');
+  report();
+  t.mock.timers.tick(500);
+  assert.equal(warnings.length, 2);
 });

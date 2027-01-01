@@ -469,11 +469,24 @@ export class SmartContext extends CollectionItem {
   }
 
   /**
-   * Emit a missing-context-item warning once a burst of context_items hydration settles.
+   * Cancel a pending warning and allow a new one if this selection goes missing again.
    *
-   * ContextItems collections are rebuilt often by render paths, so debounce on the
-   * durable SmartContext instance to avoid duplicate native notices for the same
-   * missing item.
+   * @this {SmartContextThis}
+   * @param {string} key
+   * @returns {void}
+   */
+  clear_missing_context_item_event(key) {
+    const timer = this._missing_context_item_event_timers?.get(key);
+    if (timer) {
+      clearTimeout(timer);
+      this._missing_context_item_event_timers.delete(key);
+    }
+    this._reported_missing_items?.delete(this.data.context_items?.[key]);
+  }
+
+  /**
+   * Debounce repeated hydration and warn once while the same selection is missing.
+   * Track the stored row weakly so removing and re-adding a key starts fresh.
    *
    * @this {SmartContextThis}
    * @param {string} key
@@ -483,7 +496,9 @@ export class SmartContext extends CollectionItem {
    */
   emit_missing_context_item_event(key, error, params = {}) {
     const missing_key = String(key || '').trim();
-    if (!missing_key) return;
+    const selection = this.data?.context_items?.[missing_key];
+    if (!missing_key || !selection || typeof selection !== 'object') return;
+    const message = params.message || 'Failed to find context item: ' + missing_key;
 
     if (!(this._missing_context_item_event_timers instanceof Map)) {
       this._missing_context_item_event_timers = new Map();
@@ -491,6 +506,10 @@ export class SmartContext extends CollectionItem {
 
     const existing_timer = this._missing_context_item_event_timers.get(missing_key);
     if (existing_timer) clearTimeout(existing_timer);
+    if (this._reported_missing_items?.get(selection) === message) {
+      this._missing_context_item_event_timers.delete(missing_key);
+      return;
+    }
 
     const raw_debounce_ms = Number.isFinite(params.debounce_ms)
       ? params.debounce_ms
@@ -500,10 +519,12 @@ export class SmartContext extends CollectionItem {
 
     const timer = setTimeout(() => {
       this._missing_context_item_event_timers.delete(missing_key);
-      if (!this.data?.context_items?.[missing_key]) return;
+      if (this.data?.context_items?.[missing_key] !== selection) return;
+      this._reported_missing_items ??= new WeakMap();
+      this._reported_missing_items.set(selection, message);
 
       this.emit_warning_event('smart_context:missing_item', {
-        message: params.message || 'Failed to find context item: ' + missing_key,
+        message,
         missing_key,
         context_key: this.key,
         error: error?.toString?.() || String(error || ''),

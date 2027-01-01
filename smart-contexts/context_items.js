@@ -216,6 +216,8 @@ export class ContextItems extends Collection {
                 btn_text: 'Remove from context',
               } : {},
             );
+          } else {
+            this.smart_context.clear_missing_context_item_event?.(key);
           }
           item_data.size = loaded.size;
           item_data.mtime = loaded.mtime;
@@ -263,6 +265,7 @@ export class ContextItems extends Collection {
     ;
     const named_context = this.env.smart_contexts.filter((ctx) => ctx.data.name === named_context_name)[0];
     if (named_context) {
+      this.smart_context.clear_missing_context_item_event?.(key);
       if (named_context === this.smart_context || named_context_stack.includes(named_context_name)) {
         return null; // prevent circular reference and self reference
       }
@@ -285,7 +288,11 @@ export class ContextItems extends Collection {
       resp = loaded_items;
     } else {
       const message = `Named context not found: "${named_context_name}"`;
-      console.warn(`ContextItems.load_from_data: ${message}`);
+      // Nested references cannot offer a removal action on the parent context.
+      if (!this.smart_context.data?.context_items?.[key]) {
+        console.warn(`ContextItems.load_from_data: ${message}`);
+        return null;
+      }
       this.smart_context.emit_missing_context_item_event(key, message, {
         message,
         btn_text: 'Remove missing named context',
